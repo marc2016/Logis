@@ -32,8 +32,8 @@ class ManagedTransactionsTest extends LedgerTest {
         return jdbc.queryForObject("SELECT id FROM core.units WHERE property_id = ?", Long.class, propertyId);
     }
 
-    private ManagedTransactions.Input rent(Long account, Long unit, String amount) {
-        return new ManagedTransactions.Input(account, LocalDate.of(2027, 4, 3), new BigDecimal(amount),
+    private ManagedTransactionInput rent(Long account, Long unit, String amount) {
+        return new ManagedTransactionInput(account, LocalDate.of(2027, 4, 3), new BigDecimal(amount),
                 ManagedTransactions.RENT_CATEGORY, "Erika Musterfrau", "Miete Whg. 1", unit);
     }
 
@@ -82,7 +82,7 @@ class ManagedTransactionsTest extends LedgerTest {
         var anna = actor();
         var account = createAccount(anna);
         var unit = unit(anna);
-        var input = new ManagedTransactions.Input(account, LocalDate.of(2027, 4, 3), new BigDecimal("10.00"),
+        var input = new ManagedTransactionInput(account, LocalDate.of(2027, 4, 3), new BigDecimal("10.00"),
                 "Keine solche Kategorie", null, null, unit);
         var id = managed.create(anna.id(), "longtermrental.payment", 2L, input);
         assertThat(jdbc.queryForObject("SELECT category_id FROM core.transactions WHERE id = ?", Long.class, id))

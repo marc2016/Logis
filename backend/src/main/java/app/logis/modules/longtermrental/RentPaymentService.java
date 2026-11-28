@@ -1,5 +1,6 @@
 package app.logis.modules.longtermrental;
 
+import app.logis.core.ledger.ManagedTransactionInput;
 import app.logis.core.ledger.ManagedTransactions;
 import app.logis.core.modules.ConditionalOnLogisModule;
 import app.logis.core.web.ApiException;
@@ -118,11 +119,11 @@ class RentPaymentService {
     }
 
     /** Category „Mieteinnahmen“, the unit as target, the tenants as counterparty (spec rent-payments). */
-    private static ManagedTransactions.Input transaction(Details details, PaymentInput input, BigDecimal amount) {
+    private static ManagedTransactionInput transaction(Details details, PaymentInput input, BigDecimal amount) {
         var tenancy = details.tenancy();
         var counterparty = tenancy.tenantsDeleted() ? null
                 : details.tenants().stream().map(TenancyStore.Tenant::name).collect(Collectors.joining(", "));
-        return new ManagedTransactions.Input(input.accountId(), input.date(), amount, ManagedTransactions.RENT_CATEGORY,
+        return new ManagedTransactionInput(input.accountId(), input.date(), amount, ManagedTransactions.RENT_CATEGORY,
                 counterparty, "Miete " + unitLabel(details), tenancy.unitId());
     }
 

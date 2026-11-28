@@ -30,8 +30,8 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Run `cd backend && ./mvnw test` and `cd frontend && npm test && npm run lint && npm run build`. All must be green.
-- [ ] 5.2 Run the full end-to-end suite against a stack with new images. It must be green.
+- [x] 5.1 Run `cd backend && ./mvnw test` and `cd frontend && npm test && npm run lint && npm run build`. All must be green.
+- [x] 5.2 Run the full end-to-end suite against a stack with new images. It must be green.
 
 ## Workflow follow-up
 

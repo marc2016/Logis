@@ -5,9 +5,7 @@ import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.LocalDate;
 
 /**
  * Transactions that a module creates and manages, e.g. the transaction of a rent payment (spec transactions,
@@ -37,13 +35,8 @@ public class ManagedTransactions {
         this.clock = clock;
     }
 
-    /** What the module sets; the target is a unit, the category is looked up by name among active income categories. */
-    public record Input(Long accountId, LocalDate date, BigDecimal amount, String category, String counterparty,
-            String purpose, Long unitId) {
-    }
-
     /** Creates the transaction and returns its id. */
-    public Long create(Long userId, String sourceType, Long sourceId, Input input) {
+    public Long create(Long userId, String sourceType, Long sourceId, ManagedTransactionInput input) {
         accounts.requireWritable(userId, requireAccount(input.accountId()));
         var t = new Transaction(input.accountId(), null, userId, clock.instant());
         t.setSource(sourceType, sourceId);
@@ -52,7 +45,7 @@ public class ManagedTransactions {
     }
 
     /** Changes the transaction; moving it to another account needs EDITOR on both. */
-    public void update(Long userId, Long transactionId, Input input) {
+    public void update(Long userId, Long transactionId, ManagedTransactionInput input) {
         var t = require(transactionId);
         accounts.requireWritable(userId, t.getAccountId());
         var account = requireAccount(input.accountId());
@@ -111,7 +104,7 @@ public class ManagedTransactions {
         return accountId;
     }
 
-    private void apply(Transaction t, Input input) {
+    private void apply(Transaction t, ManagedTransactionInput input) {
         if (input.date() == null) {
             throw ApiException.badRequest("Bitte ein Datum angeben.");
         }
