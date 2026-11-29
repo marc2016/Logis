@@ -16,7 +16,7 @@
 
 ## 3. End-to-end
 
-- [ ] 3.1 `e2e/tests/utility-statements.spec.ts`: two flats with areas and tenancies, costs with keys, draft with a missing occupant fixed, settle, PDF in the tenancy's documents, entry in the rent account. Row in `e2e/COVERAGE.md`. Add the statement page to `layout.spec.ts`. Verify on desktop and phone.
+- [x] 3.1 `e2e/tests/utility-statements.spec.ts`: two flats with areas and tenancies, costs with keys, draft with a missing occupant fixed, settle, PDF in the tenancy's documents, entry in the rent account. Row in `e2e/COVERAGE.md`. Add the statement page to `layout.spec.ts`. Verify on desktop and phone.
 
 ## 4. Verification
 

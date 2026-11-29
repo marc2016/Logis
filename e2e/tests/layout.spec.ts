@@ -157,6 +157,11 @@ test('long-term rental fits on phone and tablet screens', async ({ page, api }) 
     ...(await check(page, '/dauervermietung/einheiten', 'Einheiten')),
     ...(await check(page, `/dauervermietung/mietverhaeltnisse/${running.id}`, 'Erika Musterfrau')),
   ]
+  // A utility statement of the rented unit's property (change utility-statements).
+  await call(api, 'POST', `/api/properties/${rented.propertyId}/costs`, { date: `${new Date().getFullYear() - 1}-06-01`, amount: '480.00', counterparty: 'Stadtkasse mit einem längeren Namen', allocation: 'UNITS' })
+  const statement = await call<{ id: number }>(api, 'POST', '/api/longtermrental/utility-statements', { propertyId: rented.propertyId })
+  problems.push(...(await check(page, '/dauervermietung/nebenkosten', 'Nebenkostenabrechnungen')))
+  problems.push(...(await check(page, `/dauervermietung/nebenkosten/${statement.id}`, `Nebenkostenabrechnung ${new Date().getFullYear() - 1}`)))
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`/dauervermietung/mietverhaeltnisse?neu=${rented.unitId}`)
