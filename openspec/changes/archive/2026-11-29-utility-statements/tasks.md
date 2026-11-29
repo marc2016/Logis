@@ -20,7 +20,7 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run backend and frontend tests, lint, build and the full end-to-end suite. All must be green.
+- [x] 4.1 Run backend and frontend tests, lint, build and the full end-to-end suite. All must be green.
 
 ## Workflow follow-up
 
