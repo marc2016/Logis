@@ -112,6 +112,34 @@ export function RentAccountSection({ tenancyId }: { tenancyId: number }) {
               </Table>
             </div>
           )}
+          {data.entries.length > 0 && (
+            <>
+              <h3 className="text-sm font-medium">Abrechnungen</h3>
+              <div className="rounded-lg border">
+                <Table aria-label="Abrechnungen">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Datum</TableHead>
+                      <TableHead>Text</TableHead>
+                      <TableHead className="text-right">Betrag</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.entries.map((e) => (
+                      <TableRow key={`${e.date}-${e.label}`}>
+                        <TableCell>{formatDate(e.date)}</TableCell>
+                        <TableCell>{e.label}</TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          {e.amount.startsWith('-') ? 'Guthaben' : 'Nachzahlung'}{' '}
+                          <Money amount={e.amount.replace(/^-/, '')} colored={false} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
+          )}
           <h3 className="text-sm font-medium">Zahlungen</h3>
           {data.payments.length === 0 ? (
             <p className="text-sm text-muted-foreground">Noch keine Zahlung erfasst.</p>

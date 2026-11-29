@@ -11,8 +11,8 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 List and statement page with draft, missing data, results, settle and cancel (design D6). Verify with frontend tests including a viewer of one unit.
-- [ ] 2.2 Rent account entries with their label. Verify with `RentAccount.test.tsx`.
+- [x] 2.1 List and statement page with draft, missing data, results, settle and cancel (design D6). Verify with frontend tests including a viewer of one unit.
+- [x] 2.2 Rent account entries with their label. Verify with `RentAccount.test.tsx`.
 
 ## 3. End-to-end
 

@@ -9,7 +9,7 @@ interface Props {
   confirmLabel?: string
   onConfirm: () => void
   disabled?: boolean
-  variant?: 'outline' | 'destructive' | 'ghost'
+  variant?: 'default' | 'outline' | 'destructive' | 'ghost'
 }
 
 /** Two-step button for actions that cannot be undone, without a second dialog on top of the first. */

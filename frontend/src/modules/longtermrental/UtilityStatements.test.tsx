@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { authenticated, longTermRentalActive, mockApi, renderApp } from '@/test/renderApp'
+import type { UtilityResult, UtilityStatement } from './utility'
+
+const URL = '/api/longtermrental/utility-statements'
+
+function result(overrides: Partial<UtilityResult> = {}): UtilityResult {
+  return {
+    tenancyId: 600,
+    unitId: 81,
+    unitName: 'Whg. 1',
+    tenants: ['Erika Musterfrau'],
+    startDate: '2026-01-01',
+    endDate: null,
+    occupants: 2,
+    days: 365,
+    shares: { '1': '600.00', '2': '0.00' },
+    share: '600.00',
+    advances: '1800.00',
+    result: '-1200.00',
+    documentId: null,
+    ...overrides,
+  }
+}
+
+function statement(overrides: Partial<UtilityStatement> = {}): UtilityStatement {
+  return {
+    id: 900,
+    propertyId: 7,
+    propertyName: 'Haus Talblick',
+    multiUnit: true,
+    periodFrom: '2027-01-01',
+    periodTo: '2027-12-31',
+    periodLabel: '2027',
+    state: 'DRAFT',
+    settledOn: null,
+    canEdit: true,
+    costs: [
+      { costId: 1, date: '2027-06-01', label: 'Grundsteuer', amount: '1000.00', allocation: 'AREA', unitId: null, unitName: null, ownerShare: '0.00' },
+      { costId: 2, date: '2027-03-01', label: 'Heizöl', amount: '720.00', allocation: 'DIRECT', unitId: 82, unitName: 'Whg. 2', ownerShare: '0.00' },
+    ],
+    results: [
+      result(),
+      result({ tenancyId: 601, unitId: 82, unitName: 'Whg. 2', tenants: ['Max Mustermann'], occupants: 1, shares: { '1': '400.00', '2': '720.00' }, share: '1120.00', advances: '900.00', result: '220.00' }),
+    ],
+    missing: [],
+    ...overrides,
+  }
+}
+
+const base = {
+  'GET /api/auth/me': authenticated(),
+  'GET /api/modules': longTermRentalActive,
+}
+
+describe('Utility statements', () => {
+  it('lists statements and starts a draft for the previous year', async () => {
+    let sent: unknown
+    mockApi({
+      ...base,
+      [`GET ${URL}`]: { body: [{ id: 900, propertyId: 7, propertyName: 'Haus Talblick', periodFrom: '2026-01-01', periodTo: '2026-12-31', periodLabel: '2026', state: 'SETTLED', settledOn: '2027-03-10', canEdit: true }] },
+      [`GET ${URL}/properties`]: { body: [{ id: 7, name: 'Haus Talblick' }] },
+      [`POST ${URL}`]: (init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body))
+        return { status: 201, body: statement({ id: 901 }) }
+      },
+      [`GET ${URL}/901`]: { body: statement({ id: 901 }) },
+    })
+    renderApp('/dauervermietung/nebenkosten')
+    const user = userEvent.setup()
+    const row = await screen.findByRole('row', { name: /Nebenkostenabrechnung Haus Talblick 2026/ })
+    expect(row).toHaveTextContent('abgerechnet am 10.03.2027')
+    await user.click(screen.getByRole('button', { name: 'Abrechnung' }))
+    const dialog = await screen.findByRole('dialog')
+    const lastYear = new Date().getFullYear() - 1
+    expect(within(dialog).getByLabelText('Von')).toHaveValue(`${lastYear}-01-01`)
+    await user.click(within(dialog).getByRole('button', { name: 'Entwurf anlegen' }))
+    await waitFor(() => expect(sent).toEqual({ propertyId: 7, periodFrom: `${lastYear}-01-01`, periodTo: `${lastYear}-12-31` }))
+    expect(await screen.findByRole('heading', { name: 'Nebenkostenabrechnung 2027' })).toBeInTheDocument()
+  })
+
+  it('shows results, shares per cost and settles the draft', async () => {
+    let settled = false
+    mockApi({
+      ...base,
+      [`GET ${URL}/900`]: () => ({ body: settled ? statement({ state: 'SETTLED', settledOn: '2028-03-15', results: [result({ documentId: 77 })] }) : statement() }),
+      [`POST ${URL}/900/settle`]: () => {
+        settled = true
+        return { body: statement({ state: 'SETTLED' }) }
+      },
+    })
+    renderApp('/dauervermietung/nebenkosten/900')
+    const user = userEvent.setup()
+    const results = await screen.findByRole('table', { name: 'Ergebnisse' })
+    expect(within(results).getByRole('row', { name: /Erika Musterfrau/ })).toHaveTextContent('Guthaben 1.200,00 €')
+    expect(within(results).getByRole('row', { name: /Max Mustermann/ })).toHaveTextContent('Nachzahlung 220,00 €')
+    const costs = screen.getByRole('table', { name: 'Kosten' })
+    expect(within(costs).getByRole('row', { name: /Heizöl/ })).toHaveTextContent('umlagefähig · Whg. 2')
+    expect(within(costs).getByRole('row', { name: /Grundsteuer/ })).toHaveTextContent('nach Wohnfläche')
+
+    await user.click(screen.getByRole('button', { name: 'Abrechnen' }))
+    await user.click(screen.getByRole('button', { name: 'Ja' }))
+    await waitFor(() => expect(settled).toBe(true))
+    expect(await screen.findByText('abgerechnet am 15.03.2028')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'PDF für Erika Musterfrau' })).toHaveAttribute('href', '/api/documents/77')
+    expect(screen.getByRole('button', { name: 'Stornieren' })).toBeInTheDocument()
+  })
+
+  it('names missing data and blocks settling', async () => {
+    mockApi({ ...base, [`GET ${URL}/900`]: { body: statement({ missing: ['Whg. 2: Wohnfläche fehlt'] }) } })
+    renderApp('/dauervermietung/nebenkosten/900')
+    const missing = await screen.findByRole('status', { name: 'Fehlende Angaben' })
+    expect(missing).toHaveTextContent('Whg. 2: Wohnfläche fehlt')
+    expect(screen.getByRole('button', { name: 'Abrechnen' })).toBeDisabled()
+  })
+
+  it('shows a viewer of one unit only that tenancy and no actions', async () => {
+    mockApi({
+      ...base,
+      [`GET ${URL}/900`]: { body: statement({ canEdit: false, results: [result({ tenancyId: 601, unitName: 'Whg. 2', tenants: ['Max Mustermann'] })] }) },
+    })
+    renderApp('/dauervermietung/nebenkosten/900')
+    const results = await screen.findByRole('table', { name: 'Ergebnisse' })
+    expect(within(results).getAllByRole('row')).toHaveLength(2)
+    expect(within(results).queryByText('Erika Musterfrau')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Abrechnen' })).not.toBeInTheDocument()
+  })
+})

@@ -48,6 +48,7 @@ export function rentAccount(overrides: Partial<RentAccount> = {}): RentAccount {
       { month: '2027-03', due: '800.00', paid: '800.00', open: '0.00', overdue: false },
     ],
     payments: [{ id: 31, date: '2027-03-03', amount: '800.00', accountId: 5, accountName: 'Giro', note: 'Überweisung', version: 0 }],
+    entries: [],
     ...overrides,
   }
 }

@@ -102,6 +102,8 @@ export interface RentAccount {
   canEdit: boolean
   months: RentMonth[]
   payments: RentPayment[]
+  /** One-off entries such as utility statement results, newest first; positive is due, negative a credit. */
+  entries: { date: string; label: string; amount: string }[]
 }
 
 /** A long-term unit: its running tenancy, or vacant since a day (null: never rented), and the next tenancy. */

@@ -125,4 +125,20 @@ describe('Rent account', () => {
     expect(within(rents).queryByText('Konto')).not.toBeInTheDocument()
     expect(within(rents).queryByRole('button', { name: 'Zahlung erfassen' })).not.toBeInTheDocument()
   })
+
+  it('shows utility statement results with their label', async () => {
+    rentApi(
+      rentAccount({
+        entries: [
+          { date: '2028-03-15', label: 'Nebenkosten 2027', amount: '-100.00' },
+          { date: '2027-03-15', label: 'Nebenkosten 2026', amount: '150.00' },
+        ],
+      }),
+    )
+    renderApp(PAGE)
+    const rents = await section()
+    const table = await within(rents).findByRole('table', { name: 'Abrechnungen' })
+    expect(within(table).getByRole('row', { name: /Nebenkosten 2027/ })).toHaveTextContent('Guthaben 100,00 €')
+    expect(within(table).getByRole('row', { name: /Nebenkosten 2026/ })).toHaveTextContent('Nachzahlung 150,00 €')
+  })
 })
