@@ -15,7 +15,7 @@ import { TransactionTable } from '@/core/ledger/transactions/TransactionTable'
 import { Pagination } from '@/core/ledger/transactions/Pagination'
 import { PropertyDialog } from './PropertyDialog'
 import { UnitDialog } from './UnitDialog'
-import { atLeast, formatAddress, unitUsageLabel, useInvalidateProperties, useProperty, type Unit } from './api'
+import { atLeast, formatAddress, formatArea, unitUsageLabel, useInvalidateProperties, useProperty, type Unit } from './api'
 
 // The finances section brings the table library; load it with the page section, not the main bundle.
 const PropertyFinances = lazy(() => import('./PropertyFinances').then((m) => ({ default: m.PropertyFinances })))
@@ -104,6 +104,18 @@ export function PropertyDetailPage() {
         )}
       </div>
 
+      {!showUnits && property.units[0] && (
+        <p className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-label="Wohnfläche">
+          {property.units[0].livingArea ? `Wohnfläche ${formatArea(property.units[0].livingArea)}` : 'Wohnfläche nicht erfasst'}
+          {canEditUnits && (
+            <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'unit', unit: property.units[0] })}>
+              <PencilIcon />
+              Wohnfläche bearbeiten
+            </Button>
+          )}
+        </p>
+      )}
+
       {showUnits && (
         <section className="mb-8" aria-label="Einheiten">
           <h2 className="mb-2 text-lg font-semibold">Einheiten</h2>
@@ -112,7 +124,10 @@ export function PropertyDetailPage() {
               <li key={unit.id} className="flex flex-wrap items-center gap-3 p-3">
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{unit.name}</div>
-                  <div className="text-xs text-muted-foreground">{unitUsageLabel[unit.usage]}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {unitUsageLabel[unit.usage]}
+                    {unit.livingArea && ` · ${formatArea(unit.livingArea)}`}
+                  </div>
                 </div>
                 {!property.myRole && <Badge variant="outline">{roleLabel[unit.myRole]}</Badge>}
                 {unit.archived && <Badge variant="secondary">archiviert</Badge>}

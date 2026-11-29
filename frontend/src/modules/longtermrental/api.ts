@@ -62,6 +62,8 @@ export interface Tenancy {
   rentTerms: Rent[]
   canEdit: boolean
   version: number
+  /** Persons living in the unit, null if not recorded (for utility statements). */
+  occupants: number | null
   /** Rent due up to this month minus paid; 0.00 when paid up (spec rent-payments). */
   arrears: string
   /** More paid than due. */

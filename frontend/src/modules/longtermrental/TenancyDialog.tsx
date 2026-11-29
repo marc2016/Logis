@@ -38,6 +38,7 @@ export function TenancyDialog({ tenancy, defaultUnitId, onSaved, onClose }: Prop
   const [rent, setRent] = useState(rentDraft())
   const [deposit, setDeposit] = useState(tenancy?.depositAmount ? toInputValue(tenancy.depositAmount) : '')
   const [depositReceivedOn, setDepositReceivedOn] = useState(tenancy?.depositReceivedOn ?? '')
+  const [occupants, setOccupants] = useState(tenancy?.occupants ? String(tenancy.occupants) : '')
   const [error, setError] = useState<string | null>(null)
   const invalidate = useInvalidateTenancies()
 
@@ -65,7 +66,12 @@ export function TenancyDialog({ tenancy, defaultUnitId, onSaved, onClose }: Prop
         return
       }
     }
+    if (occupants.trim() && !/^[1-9]\d?$/.test(occupants.trim())) {
+      setError('Bitte mindestens eine Person angeben.')
+      return
+    }
     const body: Record<string, unknown> = {
+      occupants: occupants.trim() ? Number(occupants) : null,
       unitId: Number(unitId),
       startDate,
       endDate: endDate || null,
@@ -126,6 +132,11 @@ export function TenancyDialog({ tenancy, defaultUnitId, onSaved, onClose }: Prop
               <TenantFields idPrefix="tn-tenant" value={tenants} onChange={setTenants} />
             </section>
           )}
+          <div className="space-y-2">
+            <Label htmlFor="tn-occupants">Personen im Haushalt</Label>
+            <Input id="tn-occupants" inputMode="numeric" placeholder="optional" className="w-32" value={occupants} onChange={(e) => setOccupants(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Für die Nebenkosten nach Personen.</p>
+          </div>
           {isNew && (
             <section className="space-y-2" aria-label="Miete">
               <h3 className="text-sm font-medium">Miete ab Beginn</h3>

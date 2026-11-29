@@ -25,6 +25,7 @@ export function tenancy(overrides: Partial<Tenancy> = {}): Tenancy {
     rentTerms: [first],
     canEdit: true,
     version: 0,
+    occupants: null,
     arrears: '0.00',
     credit: '0.00',
     overdue: false,

@@ -144,6 +144,11 @@ export function TenancyPage() {
         <h2 id="tenancy-tenants" className="text-lg font-semibold">
           Mieter
         </h2>
+        {tenancy.occupants !== null && (
+          <p className="text-sm text-muted-foreground">
+            {tenancy.occupants} {tenancy.occupants === 1 ? 'Person' : 'Personen'} im Haushalt
+          </p>
+        )}
         {tenancy.tenantsDeleted ? (
           <p className="text-sm text-muted-foreground">Mieterdaten gelöscht</p>
         ) : (

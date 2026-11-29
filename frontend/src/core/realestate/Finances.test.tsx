@@ -13,8 +13,8 @@ const finances: Finances = {
   months,
   total: { month: 0, income: '248.58', expenses: '417.29', result: '-168.71' },
   items: [
-    { date: '2026-11-30', unitId: 70, unitName: 'Haus Waldeck', kind: 'INCOME', label: 'Buchung 250905', amount: '248.58', sourceType: 'vacationrental.statement', sourceId: 900, categoryName: null, counterparty: null, editable: false },
-    { date: '2026-11-12', unitId: null, unitName: null, kind: 'EXPENSE', label: 'Handwerker Meyer', amount: '320.00', sourceType: 'realestate.cost', sourceId: 5, categoryName: 'Wohnen', counterparty: 'Handwerker Meyer', editable: true },
+    { date: '2026-11-30', unitId: 70, unitName: 'Haus Waldeck', kind: 'INCOME', label: 'Buchung 250905', amount: '248.58', sourceType: 'vacationrental.statement', sourceId: 900, categoryName: null, counterparty: null, editable: false, allocation: null },
+    { date: '2026-11-12', unitId: null, unitName: null, kind: 'EXPENSE', label: 'Handwerker Meyer', amount: '320.00', sourceType: 'realestate.cost', sourceId: 5, categoryName: 'Wohnen', counterparty: 'Handwerker Meyer', editable: true, allocation: 'NONE' },
   ],
   canRecord: true,
 }
@@ -30,7 +30,7 @@ function property(overrides: Partial<Property> = {}): Property {
     multiUnit: false,
     archived: false,
     myRole: 'OWNER',
-    units: [{ id: 70, name: 'Haus Waldeck', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER' }],
+    units: [{ id: 70, name: 'Haus Waldeck', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER', livingArea: null }],
     ...overrides,
   }
 }
@@ -87,8 +87,8 @@ describe('Property finances', () => {
         body: property({
           multiUnit: true,
           units: [
-            { id: 81, name: 'Whg. 1', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER' },
-            { id: 82, name: 'Whg. 2', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER' },
+            { id: 81, name: 'Whg. 1', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER', livingArea: null },
+            { id: 82, name: 'Whg. 2', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER', livingArea: null },
           ],
         }),
       },

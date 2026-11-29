@@ -147,6 +147,26 @@ describe('Tenancy page', () => {
     expect(sent[0].body).not.toHaveProperty('rent')
   })
 
+  it('shows and changes the number of occupants', async () => {
+    const sent = tenancyApi(tenancy({ occupants: 2 }))
+    renderApp(PAGE)
+    const user = userEvent.setup()
+    expect(await screen.findByRole('region', { name: 'Mieter' })).toHaveTextContent('2 Personen im Haushalt')
+    await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Mietverhältnis bearbeiten' })
+    const occupants = within(dialog).getByRole('textbox', { name: 'Personen im Haushalt' })
+    expect(occupants).toHaveValue('2')
+    await user.clear(occupants)
+    await user.type(occupants, '0')
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    expect(await within(dialog).findByText('Bitte mindestens eine Person angeben.')).toBeInTheDocument()
+    await user.clear(occupants)
+    await user.type(occupants, '3')
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({ occupants: 3 })
+  })
+
   it('deletes the tenancy after a confirmation and returns to the list', async () => {
     let deleted = false
     mockApi({

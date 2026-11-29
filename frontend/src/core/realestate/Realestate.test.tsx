@@ -23,7 +23,7 @@ function property(overrides: Partial<Property> = {}): Property {
     multiUnit: false,
     archived: false,
     myRole: 'OWNER',
-    units: [{ id: 70, name: 'Ferienhaus Ostsee', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER' }],
+    units: [{ id: 70, name: 'Ferienhaus Ostsee', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER', livingArea: null }],
     ...overrides,
   }
 }
@@ -33,8 +33,8 @@ const house = property({
   name: 'Haus am Deich',
   multiUnit: true,
   units: [
-    { id: 81, name: 'Whg. 1', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER' },
-    { id: 82, name: 'Whg. 2', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER' },
+    { id: 81, name: 'Whg. 1', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER', livingArea: null },
+    { id: 82, name: 'Whg. 2', usage: 'VACATION_RENTAL', archived: false, myRole: 'OWNER', livingArea: null },
   ],
 })
 
@@ -101,7 +101,7 @@ describe('Properties', () => {
     const frame = property({
       ...house,
       myRole: null,
-      units: [{ id: 82, name: 'Whg. 2', usage: 'VACATION_RENTAL', archived: false, myRole: 'EDITOR' }],
+      units: [{ id: 82, name: 'Whg. 2', usage: 'VACATION_RENTAL', archived: false, myRole: 'EDITOR', livingArea: null }],
     })
     mockApi({ ...base, 'GET /api/auth/me': authenticated(normalUser), 'GET /api/properties': { body: [frame] } })
     renderApp('/immobilien')

@@ -16,6 +16,8 @@ export interface Unit {
   name: string
   usage: UnitUsage
   archived: boolean
+  /** Square metres as a decimal string ("62.50"), null if not recorded. */
+  livingArea: string | null
   /** Effective role: the higher of property and unit role. */
   myRole: ShareRole
 }
@@ -94,6 +96,8 @@ export interface FinanceItem {
   categoryName: string | null
   counterparty: string | null
   editable: boolean
+  /** Only for recorded costs; null for contributed items. */
+  allocation: CostAllocation | null
 }
 
 export interface FinanceMonth {
@@ -120,7 +124,24 @@ export interface Cost {
   categoryId: number | null
   counterparty: string | null
   note: string | null
+  allocation: CostAllocation
   version: number
+}
+
+/** How a cost is passed on to tenants (spec property-finances, „Allocation of costs“). */
+export type CostAllocation = 'NONE' | 'AREA' | 'OCCUPANTS' | 'UNITS' | 'DIRECT'
+
+export const allocationLabel: Record<CostAllocation, string> = {
+  NONE: 'nicht umlagefähig',
+  AREA: 'nach Wohnfläche',
+  OCCUPANTS: 'nach Personen',
+  UNITS: 'je Einheit gleich',
+  DIRECT: 'umlagefähig',
+}
+
+/** Allocations a cost may have: keys on the property, „umlagefähig“ on a unit. */
+export function allocationsFor(onUnit: boolean): CostAllocation[] {
+  return onUnit ? ['NONE', 'DIRECT'] : ['NONE', 'AREA', 'OCCUPANTS', 'UNITS']
 }
 
 export interface FinanceFilter {
@@ -148,4 +169,9 @@ export function useFinances(propertyId: number, year: number, filter: FinanceFil
 export function useInvalidateFinances(propertyId: number) {
   const queryClient = useQueryClient()
   return () => queryClient.invalidateQueries({ queryKey: financeKeys.all(propertyId) })
+}
+
+/** "62.50" -> "62,5 m²" */
+export function formatArea(area: string) {
+  return `${area.replace(/\.?0+$/, '').replace('.', ',')} m²`
 }

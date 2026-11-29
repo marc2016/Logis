@@ -9,9 +9,9 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 Living area in the unit dialog and on the property page. Verify with frontend tests.
-- [ ] 2.2 Allocation in the cost dialog (options by target, suggestion) and as a badge in the cost list (design D3). Verify with `Finances.test.tsx` cases.
-- [ ] 2.3 Occupants in the tenancy dialog and on the tenancy page. Verify with `TenancyPage.test.tsx`.
+- [x] 2.1 Living area in the unit dialog and on the property page. Verify with frontend tests.
+- [x] 2.2 Allocation in the cost dialog (options by target, suggestion) and as a badge in the cost list (design D3). Verify with `UtilityBasis.test.tsx` cases.
+- [x] 2.3 Occupants in the tenancy dialog and on the tenancy page. Verify with `TenancyPage.test.tsx`.
 
 ## 3. Verification
 

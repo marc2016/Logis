@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { FormError } from '@/components/FormError'
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { parseAmount, toInputValue } from '@/lib/money'
 import { UsageSelect } from './UsageSelect'
 import { useInvalidateProperties, type Property, type Unit, type UnitUsage } from './api'
 
@@ -16,14 +17,16 @@ export function UnitDialog({ propertyId, unit, onClose }: { propertyId: number; 
   const isNew = unit === null
   const [name, setName] = useState(unit?.name ?? '')
   const [usage, setUsage] = useState<UnitUsage>(unit?.usage ?? 'VACATION_RENTAL')
+  const [area, setArea] = useState(unit?.livingArea ? toInputValue(unit.livingArea).replace(/,00$/, '') : '')
   const [error, setError] = useState<string | null>(null)
   const invalidate = useInvalidateProperties()
 
   const save = useMutation({
-    mutationFn: () =>
+    // The area is always sent: a change of the name must not clear it.
+    mutationFn: (livingArea: string | null) =>
       isNew
-        ? api<Property>(`/api/properties/${propertyId}/units`, { json: { name, usage } })
-        : api<Property>(`/api/units/${unit.id}`, { method: 'PUT', json: { name, usage } }),
+        ? api<Property>(`/api/properties/${propertyId}/units`, { json: { name, usage, livingArea } })
+        : api<Property>(`/api/units/${unit.id}`, { method: 'PUT', json: { name, usage, livingArea } }),
     onSuccess: async () => {
       await invalidate()
       toast.success(isNew ? 'Einheit angelegt.' : 'Änderungen gespeichert.')
@@ -35,7 +38,15 @@ export function UnitDialog({ propertyId, unit, onClose }: { propertyId: number; 
   function submit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    save.mutate()
+    let livingArea: string | null = null
+    if (area.trim()) {
+      livingArea = parseAmount(area)
+      if (livingArea === null || livingArea.startsWith('-') || /^0+(\.0+)?$/.test(livingArea)) {
+        setError('Bitte eine Wohnfläche größer als 0 angeben.')
+        return
+      }
+    }
+    save.mutate(livingArea)
   }
 
   return (
@@ -52,6 +63,10 @@ export function UnitDialog({ propertyId, unit, onClose }: { propertyId: number; 
           <div className="space-y-2">
             <Label htmlFor="unit-usage">Nutzung</Label>
             <UsageSelect id="unit-usage" value={usage} onChange={setUsage} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="unit-area">Wohnfläche (m²)</Label>
+            <Input id="unit-area" inputMode="decimal" placeholder="optional, z. B. 62,5" value={area} onChange={(e) => setArea(e.target.value)} />
           </div>
           <FormError message={error} />
           <DialogFooter>

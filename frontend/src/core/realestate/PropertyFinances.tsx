@@ -14,7 +14,7 @@ import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, todayIso } from '@/core/ledger/transactions/format'
 import { CostDialog } from './CostDialog'
-import { COST_SOURCE, useFinances, type Cost, type FinanceItem, type FinanceKind, type FinanceMonth, type Property } from './api'
+import { COST_SOURCE, useFinances, type Cost, type FinanceItem, type FinanceKind, type FinanceMonth, type Property, allocationLabel } from './api'
 
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 const ALL = 'all'
@@ -66,6 +66,15 @@ export function PropertyFinances({ property }: { property: Property }) {
       : []),
     column.accessor('label', { header: 'Posten', meta: { label: 'Posten', sortable: true } }),
     column.accessor('categoryName', { header: 'Kategorie', cell: (c) => c.getValue() ?? '–', meta: { label: 'Kategorie' } }),
+    column.accessor('allocation', {
+      header: 'Umlage',
+      cell: (c) => {
+        const a = c.getValue()
+        if (!a) return ''
+        return a === 'NONE' ? <span className="text-muted-foreground">{allocationLabel[a]}</span> : <Badge variant="secondary">{allocationLabel[a]}</Badge>
+      },
+      meta: { label: 'Umlage' },
+    }),
     column.accessor('kind', {
       header: 'Art',
       cell: (c) => <Badge variant="outline">{kindLabel[c.getValue()]}</Badge>,

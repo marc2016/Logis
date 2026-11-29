@@ -18,7 +18,7 @@ import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { parseAmount, toInputValue } from '@/lib/money'
 import { todayIso } from '@/core/ledger/transactions/format'
-import { atLeast, COST_SOURCE, useInvalidateFinances, type Cost, type Property } from './api'
+import { allocationLabel, allocationsFor, atLeast, COST_SOURCE, useInvalidateFinances, type Cost, type CostAllocation, type Property } from './api'
 
 const PROPERTY_LEVEL = 'property'
 
@@ -44,6 +44,30 @@ export function CostDialog({ property, cost: initial, onClose }: Props) {
   const [categoryId, setCategoryId] = useState<number | null>(initial?.categoryId ?? null)
   const [counterparty, setCounterparty] = useState(initial?.counterparty ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
+  const [allocation, setAllocation] = useState<CostAllocation>(initial?.allocation ?? 'NONE')
+  // A suggestion replaces the allocation only until the user picks one (design D2 of utility-cost-basis).
+  const [allocationTouched, setAllocationTouched] = useState(initial !== null)
+  const onUnit = target !== PROPERTY_LEVEL
+  const allowed = allocationsFor(onUnit)
+
+  function changeTarget(next: string) {
+    setTarget(next)
+    // An allocation of the other kind of target does not fit: back to „nicht umlagefähig“.
+    if (!allocationsFor(next !== PROPERTY_LEVEL).includes(allocation)) setAllocation('NONE')
+    suggest(categoryId, next !== PROPERTY_LEVEL)
+  }
+
+  function changeCategory(next: number | null) {
+    setCategoryId(next)
+    suggest(next, onUnit)
+  }
+
+  function suggest(category: number | null, unit: boolean) {
+    if (allocationTouched || category === null) return
+    api<{ allocation: CostAllocation }>(`/api/properties/${property.id}/costs/allocation-suggestion?categoryId=${category}&onUnit=${unit}`)
+      .then((s) => setAllocation((current) => (allocationsFor(unit).includes(s.allocation) ? s.allocation : current)))
+      .catch(() => undefined)
+  }
   const [pending, setPending] = useState<File[]>([])
   const [error, setError] = useState<string | null>(null)
   const [uploadErrors, setUploadErrors] = useState<string[]>([])
@@ -58,6 +82,7 @@ export function CostDialog({ property, cost: initial, onClose }: Props) {
         categoryId,
         counterparty,
         note,
+        allocation,
         version: cost?.version,
       }
       const saved = isNew
@@ -129,7 +154,7 @@ export function CostDialog({ property, cost: initial, onClose }: Props) {
           {showTarget && (
             <div className="space-y-2">
               <Label htmlFor="cost-target">Einheit</Label>
-              <Select value={target} onValueChange={setTarget}>
+              <Select value={target} onValueChange={changeTarget}>
                 <SelectTrigger id="cost-target" className="w-full">
                   <SelectValue placeholder="Einheit wählen" />
                 </SelectTrigger>
@@ -146,7 +171,31 @@ export function CostDialog({ property, cost: initial, onClose }: Props) {
           )}
           <div className="space-y-2">
             <Label htmlFor="cost-category">Kategorie</Label>
-            <CategorySelect id="cost-category" value={categoryId} onChange={setCategoryId} kinds={['EXPENSE']} />
+            <CategorySelect id="cost-category" value={categoryId} onChange={changeCategory} kinds={['EXPENSE']} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cost-allocation">Umlage</Label>
+            <Select
+              value={allocation}
+              onValueChange={(v) => {
+                setAllocationTouched(true)
+                setAllocation(v as CostAllocation)
+              }}
+            >
+              <SelectTrigger id="cost-allocation" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {allowed.map((a) => (
+                  <SelectItem key={a} value={a}>
+                    {allocationLabel[a]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {onUnit ? 'Umlagefähige Kosten einer Einheit trägt ihr Mieter ganz.' : 'Umlagefähige Kosten am Objekt werden nach dem Schlüssel auf die Mieter verteilt.'}
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="cost-counterparty">Empfänger</Label>
