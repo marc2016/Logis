@@ -59,7 +59,12 @@ class PropertyService {
     record PropertyInput(String name, String street, String postalCode, String city) {
     }
 
-    record UnitInput(String name, UnitUsage usage) {
+    /** {@code livingArea}: square metres, optional (spec properties, „Living area of units“). */
+    record UnitInput(String name, UnitUsage usage, java.math.BigDecimal livingArea) {
+
+        UnitInput(String name, UnitUsage usage) {
+            this(name, usage, null);
+        }
     }
 
     // --- Reading -------------------------------------------------------------------------------
@@ -103,7 +108,9 @@ class PropertyService {
         var usage = requireUsage(firstUnit == null ? null : firstUnit.usage());
         var unitName = multiUnit ? requireName(firstUnit.name(), "Bitte einen Namen für die erste Einheit angeben.") : name;
         var property = properties.save(new Property(legalEntity.id(), name, address(input), multiUnit, clock.instant()));
-        units.save(new Unit(property.getId(), unitName, usage, 0, clock.instant()));
+        var first = new Unit(property.getId(), unitName, usage, 0, clock.instant());
+        first.setLivingArea(livingArea(firstUnit == null ? null : firstUnit.livingArea()));
+        units.save(first);
         sharing.grantOwner(Property.SHARE_TYPE, property.getId(), userId);
         return get(userId, property.getId());
     }
@@ -150,7 +157,9 @@ class PropertyService {
         var existing = units.lockByProperty(propertyId);
         requireUniqueName(propertyId, name, null);
         var nextOrder = existing.stream().mapToInt(Unit::getSortOrder).max().orElse(-1) + 1;
-        units.save(new Unit(propertyId, name, usage, nextOrder, clock.instant()));
+        var unit = new Unit(propertyId, name, usage, nextOrder, clock.instant());
+        unit.setLivingArea(livingArea(input.livingArea()));
+        units.save(unit);
         if (!existing.isEmpty()) {
             property.setMultiUnit(true);
         }
@@ -163,7 +172,22 @@ class PropertyService {
         requireUniqueName(unit.getPropertyId(), name, unitId);
         unit.setName(name);
         unit.setUsage(requireUsage(input.usage()));
+        unit.setLivingArea(livingArea(input.livingArea()));
         return get(userId, unit.getPropertyId());
+    }
+
+    /** Square metres with up to two decimals, greater than zero; null clears it. */
+    private static java.math.BigDecimal livingArea(java.math.BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
+        if (value.signum() <= 0 || value.compareTo(new java.math.BigDecimal("999999.99")) > 0) {
+            throw ApiException.badRequest("Bitte eine Wohnfläche größer als 0 angeben.");
+        }
+        if (value.stripTrailingZeros().scale() > 2) {
+            throw ApiException.badRequest("Die Wohnfläche darf höchstens zwei Nachkommastellen haben.");
+        }
+        return value.setScale(2, java.math.RoundingMode.UNNECESSARY);
     }
 
     PropertyDetails setUnitArchived(Long userId, Long unitId, boolean archived) {

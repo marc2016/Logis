@@ -19,8 +19,9 @@ import java.util.Optional;
 @ConditionalOnLogisModule(LongTermRentalConfiguration.MODULE_ID)
 class TenancyStore {
 
+    /** {@code occupants}: persons living in the unit, null if not recorded (change utility-cost-basis). */
     record Tenancy(Long id, Long unitId, String kind, LocalDate startDate, LocalDate endDate, BigDecimal depositAmount,
-            LocalDate depositReceivedOn, boolean tenantsDeleted, long version) {
+            LocalDate depositReceivedOn, boolean tenantsDeleted, long version, Integer occupants) {
     }
 
     record Tenant(Long id, String name, String street, String postalCode, String city, String country, String phone,
@@ -42,7 +43,7 @@ class TenancyStore {
     }
 
     private static final String COLUMNS = "id, unit_id, kind, start_date, end_date, deposit_amount, "
-            + "deposit_received_on, tenants_deleted, version";
+            + "deposit_received_on, tenants_deleted, version, occupants";
 
     private final JdbcTemplate jdbc;
 
@@ -71,18 +72,21 @@ class TenancyStore {
                 end == null ? null : Date.valueOf(end)));
     }
 
-    Long insert(Long unitId, LocalDate start, LocalDate end, BigDecimal depositAmount, LocalDate depositReceivedOn) {
+    Long insert(Long unitId, LocalDate start, LocalDate end, BigDecimal depositAmount, LocalDate depositReceivedOn,
+            Integer occupants) {
         return jdbc.queryForObject("INSERT INTO longtermrental.tenancies (unit_id, start_date, end_date, deposit_amount, "
-                        + "deposit_received_on) VALUES (?, ?, ?, ?, ?) RETURNING id", Long.class, unitId,
-                Date.valueOf(start), date(end), depositAmount, date(depositReceivedOn));
+                        + "deposit_received_on, occupants) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", Long.class, unitId,
+                Date.valueOf(start), date(end), depositAmount, date(depositReceivedOn), occupants);
     }
 
     /** Returns false if the version no longer matches. */
     boolean update(Long id, long version, Long unitId, LocalDate start, LocalDate end, BigDecimal depositAmount,
-            LocalDate depositReceivedOn) {
+            LocalDate depositReceivedOn, Integer occupants) {
         return jdbc.update("UPDATE longtermrental.tenancies SET unit_id = ?, start_date = ?, end_date = ?, "
-                        + "deposit_amount = ?, deposit_received_on = ?, version = version + 1 WHERE id = ? AND version = ?",
-                unitId, Date.valueOf(start), date(end), depositAmount, date(depositReceivedOn), id, version) == 1;
+                        + "deposit_amount = ?, deposit_received_on = ?, occupants = ?, version = version + 1 "
+                        + "WHERE id = ? AND version = ?",
+                unitId, Date.valueOf(start), date(end), depositAmount, date(depositReceivedOn), occupants, id,
+                version) == 1;
     }
 
     void touch(Long id) {
@@ -196,6 +200,6 @@ class TenancyStore {
         return new Tenancy(rs.getLong("id"), rs.getLong("unit_id"), rs.getString("kind"),
                 rs.getDate("start_date").toLocalDate(), end == null ? null : end.toLocalDate(),
                 rs.getBigDecimal("deposit_amount"), received == null ? null : received.toLocalDate(),
-                rs.getBoolean("tenants_deleted"), rs.getLong("version"));
+                rs.getBoolean("tenants_deleted"), rs.getLong("version"), (Integer) rs.getObject("occupants", Integer.class));
     }
 }

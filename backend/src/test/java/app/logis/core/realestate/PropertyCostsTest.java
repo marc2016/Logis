@@ -142,4 +142,57 @@ class PropertyCostsTest extends RealestateTest {
                 .andExpect(jsonPath("$.detail")
                         .value("Zum Objekt sind noch Kosten erfasst und es kann nur archiviert werden"));
     }
+
+    // --- Allocation (spec property-finances, „Allocation of costs“) ----------------------------
+
+    private Map<String, Object> cost(Long unitId, String allocation, Long categoryId) {
+        var body = new HashMap<String, Object>();
+        body.put("date", "2027-03-01");
+        body.put("amount", "1000.00");
+        body.put("categoryId", categoryId);
+        if (unitId != null) {
+            body.put("unitId", unitId);
+        }
+        if (allocation != null) {
+            body.put("allocation", allocation);
+        }
+        return body;
+    }
+
+    @Test
+    void allocationByTargetWithSuggestion() throws Exception {
+        var anna = actor();
+        var ids = twoUnitProperty(anna);
+        var tax = category("EXPENSE", "Steuern und Abgaben");
+        var url = "/api/properties/" + ids[0] + "/costs";
+        // Property tax on the property by area.
+        postJson(url, cost(null, "AREA", tax), anna.session())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.allocation").value("AREA"));
+        // Heating of one flat, charged to it directly.
+        postJson(url, cost(ids[2], "DIRECT", category("EXPENSE", "Wohnen")), anna.session())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.allocation").value("DIRECT"));
+        // Without an allocation a cost is not allocable.
+        postJson(url, cost(null, null, null), anna.session()).andExpect(jsonPath("$.allocation").value("NONE"));
+        // A key on a unit, or „umlagefähig“ on the property, is rejected.
+        postJson(url, cost(null, "DIRECT", tax), anna.session())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Kosten am Objekt brauchen einen Verteilerschlüssel."));
+        postJson(url, cost(ids[1], "AREA", tax), anna.session()).andExpect(status().isBadRequest());
+
+        // The next cost of the same category on the property suggests the same key.
+        getWith(url + "/allocation-suggestion?categoryId=" + tax, anna.session())
+                .andExpect(jsonPath("$.allocation").value("AREA"));
+        getWith(url + "/allocation-suggestion?categoryId=" + tax + "&onUnit=true", anna.session())
+                .andExpect(jsonPath("$.allocation").value("NONE"));
+        getWith(url + "/allocation-suggestion?categoryId=" + category("EXPENSE", "Versicherungen"), anna.session())
+                .andExpect(jsonPath("$.allocation").value("NONE"));
+        getWith(url + "/allocation-suggestion?categoryId=" + tax, actor().session()).andExpect(status().isNotFound());
+
+        // The finance overview shows the allocation of each cost.
+        getWith("/api/properties/" + ids[0] + "/finances?year=2027", anna.session())
+                .andExpect(jsonPath("$.items[?(@.categoryName == 'Steuern und Abgaben')].allocation")
+                        .value(org.hamcrest.Matchers.contains("AREA")));
+    }
 }

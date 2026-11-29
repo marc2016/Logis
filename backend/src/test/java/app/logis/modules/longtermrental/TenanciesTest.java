@@ -251,4 +251,26 @@ class TenanciesTest extends LongTermRentalTest {
         getWith(TENANCIES + "/" + starting, anna.session()).andExpect(jsonPath("$.state").value("RUNNING"));
         getWith(TENANCIES + "/" + ended, anna.session()).andExpect(jsonPath("$.state").value("ENDED"));
     }
+
+    @Test
+    void occupants() throws Exception {
+        var anna = actor();
+        var house = rentalHouse(anna);
+        var body = body(house[1], today().plusDays(5), null, "650.00");
+        body.put("occupants", 2);
+        var id = id(postJson(TENANCIES, body, anna.session()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.occupants").value(2)));
+        var without = tenancy(anna, house[2], today().plusDays(5), null);
+        getWith(TENANCIES + "/" + without, anna.session()).andExpect(jsonPath("$.occupants").doesNotExist());
+        var invalid = body(house[2], today().plusDays(400), null, "650.00");
+        invalid.put("occupants", 0);
+        postJson(TENANCIES, invalid, anna.session())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Bitte mindestens eine Person angeben."));
+        // Changed with the tenancy.
+        var change = body(house[1], today().plusDays(5), null, "650.00");
+        change.put("occupants", 3);
+        change.put("version", 0);
+        putJson(TENANCIES + "/" + id, change, anna.session()).andExpect(jsonPath("$.occupants").value(3));
+    }
 }

@@ -213,4 +213,28 @@ class PropertiesTest extends RealestateTest {
                 .andExpect(status().isNoContent());
         getWith("/api/properties/" + ids[0], carla.session()).andExpect(status().isNotFound());
     }
+
+    @Test
+    void livingAreaOfUnits() throws Exception {
+        var anna = actor();
+        var ids = twoUnitProperty(anna);
+        putJson("/api/units/" + ids[1], Map.of("name", "Whg. 1", "usage", "LONG_TERM_RENTAL", "livingArea", "62.5"),
+                anna.session())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.units[0].livingArea").value("62.50"));
+        putJson("/api/units/" + ids[1], Map.of("name", "Whg. 1", "usage", "LONG_TERM_RENTAL", "livingArea", "0"),
+                anna.session())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Bitte eine Wohnfläche größer als 0 angeben."));
+        putJson("/api/units/" + ids[1], Map.of("name", "Whg. 1", "usage", "LONG_TERM_RENTAL", "livingArea", "62.555"),
+                anna.session()).andExpect(status().isBadRequest());
+        // Clearing it.
+        putJson("/api/units/" + ids[1], Map.of("name", "Whg. 1", "usage", "LONG_TERM_RENTAL"), anna.session())
+                .andExpect(jsonPath("$.units[0].livingArea").doesNotExist());
+        // A new unit with its area.
+        postJson("/api/properties/" + ids[0] + "/units", Map.of("name", "Whg. 3", "usage", "LONG_TERM_RENTAL",
+                "livingArea", "40"), anna.session())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.units[2].livingArea").value("40.00"));
+    }
 }

@@ -39,8 +39,21 @@ class PropertyCostService {
         this.clock = clock;
     }
 
+    /** {@code allocation} null means „nicht umlagefähig“. */
     record CostInput(Long unitId, LocalDate date, BigDecimal amount, Long categoryId, String counterparty,
-            String note) {
+            String note, CostAllocation allocation) {
+    }
+
+    /** The allocation of the latest cost with the category on the property and the same kind of target (design D2). */
+    @Transactional(readOnly = true)
+    CostAllocation suggestion(Long userId, Long propertyId, Long categoryId, boolean onUnit) {
+        access.require(propertyId, userId);
+        if (categoryId == null) {
+            return CostAllocation.NONE;
+        }
+        return costs.findLatestWithCategory(propertyId, categoryId).stream()
+                .filter(c -> (c.getUnitId() != null) == onUnit)
+                .map(PropertyCost::getAllocation).findFirst().orElse(CostAllocation.NONE);
     }
 
     PropertyCost create(Long userId, Long propertyId, CostInput input) {
@@ -117,6 +130,14 @@ class PropertyCostService {
             throw ApiException.badRequest("Bitte ein Datum angeben.");
         }
         var categoryId = input.categoryId() == null ? null : categories.requireSelectableExpense(input.categoryId());
+        var allocation = input.allocation() == null ? CostAllocation.NONE : input.allocation();
+        if (unitId == null && !allocation.fitsPropertyCost()) {
+            throw ApiException.badRequest("Kosten am Objekt brauchen einen Verteilerschlüssel.");
+        }
+        if (unitId != null && !allocation.fitsUnitCost()) {
+            throw ApiException.badRequest("Kosten einer Einheit sind umlagefähig oder nicht umlagefähig.");
+        }
+        cost.setAllocation(allocation);
         cost.apply(unitId, input.date(), requireAmount(input.amount()), categoryId,
                 optional(input.counterparty(), 128, "Der Empfänger darf höchstens 128 Zeichen lang sein."),
                 optional(input.note(), 2000, "Die Notiz darf höchstens 2000 Zeichen lang sein."));

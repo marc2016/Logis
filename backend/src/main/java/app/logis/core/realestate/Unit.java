@@ -35,6 +35,10 @@ class Unit {
     @Column(nullable = false)
     private boolean archived;
 
+    /** Living area in square metres, for utility statements; null if not recorded. */
+    @Column(name = "living_area", precision = 8, scale = 2)
+    private java.math.BigDecimal livingArea;
+
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
@@ -74,6 +78,14 @@ class Unit {
 
     void setUsage(UnitUsage usage) {
         this.usage = usage;
+    }
+
+    java.math.BigDecimal getLivingArea() {
+        return livingArea;
+    }
+
+    void setLivingArea(java.math.BigDecimal livingArea) {
+        this.livingArea = livingArea;
     }
 
     boolean isArchived() {

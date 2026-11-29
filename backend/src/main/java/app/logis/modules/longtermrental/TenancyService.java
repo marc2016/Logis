@@ -63,7 +63,7 @@ class TenancyService {
     }
 
     record TenancyInput(Long unitId, LocalDate startDate, LocalDate endDate, BigDecimal depositAmount,
-            LocalDate depositReceivedOn, List<Tenant> tenants) {
+            LocalDate depositReceivedOn, List<Tenant> tenants, Integer occupants) {
     }
 
     /** {@code current}: the rent term valid today, or at the start or end for future and ended tenancies. */
@@ -167,7 +167,7 @@ class TenancyService {
         }
         try {
             var id = store.insert(input.unitId(), input.startDate(), input.endDate(), amount(input.depositAmount(), true),
-                    input.depositAmount() == null ? null : input.depositReceivedOn());
+                    input.depositAmount() == null ? null : input.depositReceivedOn(), occupants(input.occupants()));
             store.replaceTenants(id, tenants);
             store.insertTerm(id, input.startDate(), items);
             return get(userId, id);
@@ -202,7 +202,8 @@ class TenancyService {
         }
         try {
             if (!store.update(id, version, input.unitId(), input.startDate(), input.endDate(),
-                    amount(input.depositAmount(), true), input.depositAmount() == null ? null : input.depositReceivedOn())) {
+                    amount(input.depositAmount(), true), input.depositAmount() == null ? null : input.depositReceivedOn(),
+                    occupants(input.occupants()))) {
                 throw ApiException.conflict(CHANGED);
             }
         } catch (DataIntegrityViolationException e) {
@@ -323,7 +324,16 @@ class TenancyService {
         }
     }
 
+    /** At least one person; null when not recorded (spec tenancies, „Occupants of a tenancy“). */
+    private static Integer occupants(Integer value) {
+        if (value != null && (value < 1 || value > 99)) {
+            throw ApiException.badRequest("Bitte mindestens eine Person angeben.");
+        }
+        return value;
+    }
+
     private static void validatePeriod(TenancyInput input) {
+        occupants(input.occupants());
         if (input.startDate() == null) {
             throw ApiException.badRequest("Bitte einen Beginn angeben.");
         }

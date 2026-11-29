@@ -32,7 +32,9 @@ class PropertyController {
     record LegalEntityRef(Long id, String name, LegalEntityKind kind) {
     }
 
-    record UnitView(Long id, String name, UnitUsage usage, boolean archived, ShareRole myRole) {
+    record UnitView(Long id, String name, UnitUsage usage, boolean archived, ShareRole myRole,
+            @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
+            java.math.BigDecimal livingArea) {
     }
 
     /** {@code myRole} is the role on the property itself, {@code null} for unit-only access. */
@@ -47,12 +49,16 @@ class PropertyController {
                     new LegalEntityRef(e.id(), e.name(), e.kind()), p.isMultiUnit(), p.isArchived(), d.myRole(),
                     d.units().stream()
                             .map(u -> new UnitView(u.unit().getId(), u.unit().getName(), u.unit().getUsage(),
-                                    u.unit().isArchived(), u.myRole()))
+                                    u.unit().isArchived(), u.myRole(), u.unit().getLivingArea()))
                             .toList());
         }
     }
 
-    record UnitRequest(String name, UnitUsage usage) {
+    record UnitRequest(String name, UnitUsage usage, java.math.BigDecimal livingArea) {
+
+        PropertyService.UnitInput input() {
+            return new PropertyService.UnitInput(name, usage, livingArea);
+        }
     }
 
     record CreatePropertyRequest(Long legalEntityId, String name, String street, String postalCode, String city,
@@ -78,7 +84,7 @@ class PropertyController {
     PropertyView create(@RequestBody CreatePropertyRequest body, @AuthenticationPrincipal LogisPrincipal me) {
         var input = new PropertyService.PropertyInput(body.name(), body.street(), body.postalCode(), body.city());
         var firstUnit = body.firstUnit() == null ? null
-                : new PropertyService.UnitInput(body.firstUnit().name(), body.firstUnit().usage());
+                : body.firstUnit().input();
         return PropertyView.of(service.create(me.userId(), body.legalEntityId(), input, body.multiUnit(), firstUnit));
     }
 
@@ -109,15 +115,13 @@ class PropertyController {
     @ResponseStatus(HttpStatus.CREATED)
     PropertyView addUnit(@PathVariable Long id, @RequestBody UnitRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        return PropertyView.of(service.addUnit(me.userId(), id,
-                new PropertyService.UnitInput(body.name(), body.usage())));
+        return PropertyView.of(service.addUnit(me.userId(), id, body.input()));
     }
 
     @PutMapping("/units/{id}")
     PropertyView updateUnit(@PathVariable Long id, @RequestBody UnitRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        return PropertyView.of(service.updateUnit(me.userId(), id,
-                new PropertyService.UnitInput(body.name(), body.usage())));
+        return PropertyView.of(service.updateUnit(me.userId(), id, body.input()));
     }
 
     @PostMapping("/units/{id}/archive")

@@ -47,7 +47,8 @@ class PropertyFinanceService {
     }
 
     record Item(LocalDate date, Long unitId, String unitName, FinanceItem.Kind kind, String label,
-            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount, String sourceType, Long sourceId, String categoryName, String counterparty, boolean editable) {
+            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount, String sourceType, Long sourceId, String categoryName, String counterparty, boolean editable,
+            CostAllocation allocation) {
     }
 
     record Month(int month, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal income,
@@ -76,7 +77,7 @@ class PropertyFinanceService {
             var label = c.getCounterparty() != null ? c.getCounterparty() : category != null ? category : "Kosten";
             all.add(new Item(c.getDate(), c.getUnitId(), unitNames.get(c.getUnitId()), FinanceItem.Kind.EXPENSE,
                     label, c.getAmount(), COST_SOURCE, c.getId(), category, c.getCounterparty(),
-                    view.canEdit(c.getUnitId())));
+                    view.canEdit(c.getUnitId()), c.getAllocation()));
         }
         var visibleUnits = view.unitRoles().keySet();
         if (!visibleUnits.isEmpty()) {
@@ -84,7 +85,7 @@ class PropertyFinanceService {
                 for (var i : source.items(visibleUnits, from, to)) {
                     if (i.unitId() != null && visibleUnits.contains(i.unitId())) {
                         all.add(new Item(i.date(), i.unitId(), unitNames.get(i.unitId()), i.kind(), i.label(),
-                                i.amount(), i.sourceType(), i.sourceId(), null, null, false));
+                                i.amount(), i.sourceType(), i.sourceId(), null, null, false, null));
                     }
                 }
             }

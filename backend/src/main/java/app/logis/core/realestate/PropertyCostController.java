@@ -29,20 +29,31 @@ class PropertyCostController {
     }
 
     record CostRequest(Long unitId, LocalDate date, BigDecimal amount, Long categoryId, String counterparty,
-            String note, Long version) {
+            String note, CostAllocation allocation, Long version) {
 
         PropertyCostService.CostInput input() {
-            return new PropertyCostService.CostInput(unitId, date, amount, categoryId, counterparty, note);
+            return new PropertyCostService.CostInput(unitId, date, amount, categoryId, counterparty, note, allocation);
         }
     }
 
+    record SuggestionView(CostAllocation allocation) {
+    }
+
     record CostView(Long id, Long propertyId, Long unitId, LocalDate date, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount,
-            Long categoryId, String counterparty, String note, long version) {
+            Long categoryId, String counterparty, String note, CostAllocation allocation, long version) {
 
         static CostView of(PropertyCost c) {
             return new CostView(c.getId(), c.getPropertyId(), c.getUnitId(), c.getDate(), c.getAmount(),
-                    c.getCategoryId(), c.getCounterparty(), c.getNote(), c.getVersion());
+                    c.getCategoryId(), c.getCounterparty(), c.getNote(), c.getAllocation(), c.getVersion());
         }
+    }
+
+    @GetMapping("/properties/{propertyId}/costs/allocation-suggestion")
+    SuggestionView suggestion(@PathVariable Long propertyId,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Long categoryId,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean onUnit,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        return new SuggestionView(service.suggestion(me.userId(), propertyId, categoryId, onUnit));
     }
 
     @PostMapping("/properties/{propertyId}/costs")

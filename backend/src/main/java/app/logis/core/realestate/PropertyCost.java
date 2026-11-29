@@ -30,6 +30,10 @@ class PropertyCost {
     @Column(name = "unit_id")
     private Long unitId;
 
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private CostAllocation allocation = CostAllocation.NONE;
+
     @Column(name = "cost_date", nullable = false)
     private LocalDate date;
 
@@ -90,6 +94,14 @@ class PropertyCost {
 
     String getNote() {
         return note;
+    }
+
+    CostAllocation getAllocation() {
+        return allocation;
+    }
+
+    void setAllocation(CostAllocation allocation) {
+        this.allocation = allocation;
     }
 
     long getVersion() {

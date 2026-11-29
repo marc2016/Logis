@@ -70,6 +70,7 @@ class TenancyController {
     record TenancyView(Long id, UnitRef unit, LocalDate startDate, LocalDate endDate, State state, List<Tenant> tenants,
             boolean tenantsDeleted, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal depositAmount,
             LocalDate depositReceivedOn, RentView currentRent, List<RentView> rentTerms, boolean canEdit, long version,
+            Integer occupants,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal arrears,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal credit, boolean overdue) {
 
@@ -83,7 +84,8 @@ class TenancyController {
                     : d.tenants().stream().map(x -> new Tenant(x.id(), x.name(), null, null, null, null, null, null)).toList();
             return new TenancyView(t.id(), UnitRef.of(d.unit()), t.startDate(), t.endDate(), d.state(), tenants,
                     t.tenantsDeleted(), t.depositAmount(), t.depositReceivedOn(), RentView.of(d.current()),
-                    d.terms().stream().map(RentView::of).toList(), d.canEdit(), t.version(), d.account().arrears(),
+                    d.terms().stream().map(RentView::of).toList(), d.canEdit(), t.version(), t.occupants(),
+                    d.account().arrears(),
                     d.account().credit(), d.account().overdue());
         }
     }
@@ -100,10 +102,10 @@ class TenancyController {
     }
 
     record TenancyRequest(Long unitId, LocalDate startDate, LocalDate endDate, BigDecimal depositAmount,
-            LocalDate depositReceivedOn, List<Tenant> tenants, RentRequest rent, Long version) {
+            LocalDate depositReceivedOn, List<Tenant> tenants, RentRequest rent, Integer occupants, Long version) {
 
         TenancyInput input() {
-            return new TenancyInput(unitId, startDate, endDate, depositAmount, depositReceivedOn, tenants);
+            return new TenancyInput(unitId, startDate, endDate, depositAmount, depositReceivedOn, tenants, occupants);
         }
     }
 
