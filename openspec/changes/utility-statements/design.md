@@ -22,7 +22,7 @@ See proposal.md. Depends on `utility-cost-basis` (living area, occupants, alloca
 
 ### D3: Calculation
 
-`UtilityCalculation` (pure, unit tested) takes the period, the costs, the long-term units with area, the tenancies with occupants, periods and rent terms. Weights per key are summed over days (`area × days`, `occupants × days`, `days`); each tenancy's share is `amount × weight / total weight` including the vacant days' weight, rounded `HALF_UP`; the owner's share is the remainder, so rounding never loses a cent. Advances: the utilities advance item of the term valid on each day, summed per day as `advance × 12 / 365`… instead, per month as in `RentLedger`, prorated by days of the month inside the period, so advances match the rent account.
+`UtilityCalculation` (pure, unit tested) takes the period, the costs, the long-term units with area, the tenancies with occupants, periods and rent terms. Weights per key are summed over days (`area × days`, `occupants × days`, `days`); each tenancy's share is `amount × weight / total weight` including the vacant days' weight, rounded `HALF_UP`; the owner's share is the remainder, so rounding never loses a cent. Advances: the utilities advance item of the term valid in each month, prorated by the days of the month inside both the period and the tenancy, exactly as `RentLedger` prorates rent, so advances match the rent account.
 
 ### D4: Rent account entries
 
