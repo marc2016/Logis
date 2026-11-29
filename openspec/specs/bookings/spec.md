@@ -149,7 +149,7 @@ A booking SHALL carry at most one proposed change from a mail: new values for pe
 ### Requirement: Booking page
 Every booking SHALL open as a page of its own with an address containing the booking's id. The booking list, the calendar and the inbox SHALL open bookings there, and the browser's back button SHALL return to the previous view with its filters or year. Recording a new booking SHALL stay a dialog.
 
-The page SHALL have a header with the most important details: guest name, period with the number of nights, unit, agency, expected rent, status and, if present, the marker „zu prüfen“ or the proposed change. The fields SHALL be editable on the page by users with at least `EDITOR`.
+The page SHALL have a header with the most important details: guest name, period with the number of nights, unit, agency, expected rent, status and, if present, the marker „zu prüfen“ or the proposed change. A booking on a statement SHALL show „Abrechnung ansehen“ in the header, opening the statement page, whose back link SHALL return to the booking. The fields SHALL be editable on the page by users with at least `EDITOR`.
 
 For users with at least `EDITOR`, the page SHALL show the booking's sources next to the data, one tab per source. Focusing or clicking a field with a location SHALL show its source and highlight the location. Clicking a highlighted location SHALL focus its field. On narrow screens the sources SHALL be a separate tab of the page. A booking that does not exist or is not visible MUST show „Buchung nicht gefunden“.
 
@@ -168,6 +168,14 @@ For users with at least `EDITOR`, the page SHALL show the booking's sources next
 #### Scenario: Unknown booking
 - **WHEN** Carla opens the address of a booking of a unit she has no role on
 - **THEN** the page shows „Buchung nicht gefunden“
+
+#### Scenario: From the booking to its statement
+- **WHEN** Anna opens booking 250903, which is on the statement of Fewo & Meer for March 2027, and chooses „Abrechnung ansehen“
+- **THEN** the statement page opens, and its back link returns to booking 250903
+
+#### Scenario: Booking without statement
+- **WHEN** Anna opens a planned booking
+- **THEN** the header shows no „Abrechnung ansehen“
 
 ### Requirement: Bulk actions on bookings
 The booking list SHALL offer, for selected bookings, „Bestätigen“ for bookings „zu prüfen“, „Stornieren“, „Löschen“ and „Abrechnung zuordnen“. Assigning SHALL let the user choose a statement and enter a commission rate in percent and a cleaning amount. Each booking SHALL be assigned with its expected rent as gross, the commission rounded to cents, and the cleaning amount. Bookings of another unit than the statement's („Die Buchung gehört zu einer anderen Einheit“), bookings already on a statement („Die Buchung ist bereits abgerechnet“) and bookings without expected rent („Bitte einen Bruttobetrag angeben.“) MUST fail with that message. Confirming SHALL apply to new imported bookings only: a booking with a proposed change MUST fail with „Änderungsvorschläge bitte einzeln prüfen“, so old and new values are compared one by one, and any other booking with „Die Buchung ist nicht „zu prüfen““. Every action MUST apply the rules of the single action.
