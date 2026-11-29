@@ -64,6 +64,13 @@ test('record a booking, see it in the calendar and settle it', async ({ page, ap
 
   await page.goto(`/ferienvermietung/kalender?year=${month.slice(0, 4)}`)
   await expect(page.getByRole('row', { name: monthName }).getByRole('button', { name: 'Max Testgast, Abgerechnet' })).toBeVisible()
+
+  // The settled booking leads to its statement, and back.
+  await page.getByRole('row', { name: monthName }).getByRole('button', { name: 'Max Testgast, Abgerechnet' }).click()
+  await page.getByRole('link', { name: 'Abrechnung ansehen' }).click()
+  await expect(page).toHaveURL(new RegExp(`/ferienvermietung/abrechnungen/${statement.id}$`))
+  await page.getByRole('link', { name: 'Zurück zur Buchung' }).click()
+  await expect(page.getByRole('heading', { name: 'Max Testgast' })).toBeVisible()
 })
 
 test('the calendar fits the screen and shows weekdays and today', async ({ page, api }, testInfo) => {

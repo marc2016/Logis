@@ -22,7 +22,7 @@ import { ReviewBar } from '../ReviewBar'
 import { REVIEW_PARAM, listPath, nextAfter, previousBefore, queueParams, reviewPath, reviewStartPath, useReviewQueue } from '../reviewQueue'
 import { SourcePanel } from '../SourcePanel'
 import type { ActiveField } from '../sources'
-import { backLabel, type BackState } from '../BookingPage.paths'
+import { backLabel, backTo, statementPath, type BackState } from '../BookingPage.paths'
 import { CANCELLATION_REPORTED, cancellationReported, mailKindLabel, statusLabel, unitLabel, useBooking, useInvalidateRental, type Booking } from '../api'
 
 const LIST = '/ferienvermietung/buchungen'
@@ -34,6 +34,7 @@ function focusField(field: string) {
 }
 
 function Header({ booking }: { booking: Booking }) {
+  const location = useLocation()
   const guest =
     booking.kind === 'OWNER' ? 'Eigenbelegung' : booking.guest?.name || (booking.guestDeleted ? 'Gastdaten gelöscht' : 'Ohne Gastname')
   return (
@@ -72,6 +73,17 @@ function Header({ booking }: { booking: Booking }) {
             <dt className="sr-only">Mietpreis</dt>
             <dd className="font-medium">
               <Money amount={booking.expectedRent} colored={false} />
+            </dd>
+          </div>
+        )}
+        {booking.statementId !== null && (
+          <div>
+            <dt className="sr-only">Abrechnung</dt>
+            <dd>
+              {/* Back from the statement leads here again (spec bookings, „Booking page“). */}
+              <Link to={statementPath(booking.statementId)} state={backTo(location)} className="text-primary hover:underline">
+                Abrechnung ansehen
+              </Link>
             </dd>
           </div>
         )}

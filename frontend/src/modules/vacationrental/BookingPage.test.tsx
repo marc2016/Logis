@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { authenticated, mockApi, renderApp, vacationRentalActive } from '@/test/renderApp'
 import { categories } from '@/core/ledger/fixtures'
 import type { FieldLocation, SourceText } from './api'
-import { booking, waldeck } from './fixtures'
+import { booking, statement, waldeck } from './fixtures'
 
 const base = {
   'GET /api/auth/me': authenticated(),
@@ -131,5 +131,33 @@ describe('Booking page', () => {
     expect(await screen.findByRole('link', { name: 'Zurück zu Buchungen' })).toHaveAttribute('href', '/ferienvermietung/buchungen?propertyId=7')
     // A booking recorded by hand has no source.
     expect(screen.getByText('Keine Quelle – die Buchung wurde von Hand erfasst.')).toBeInTheDocument()
+  })
+
+  it('links a settled booking to its statement and back', async () => {
+    mockApi({
+      ...api(booking({ status: 'SETTLED', statementId: 900 })),
+      'GET /api/vacationrental/statements/900': { body: statement({ id: 900 }) },
+      'GET /api/documents': { body: [] },
+    })
+    const { router } = renderApp('/ferienvermietung/buchungen/500')
+    const user = userEvent.setup()
+    const link = await within(await screen.findByLabelText('Wichtige Angaben')).findByRole('link', { name: 'Abrechnung ansehen' })
+    expect(link).toHaveAttribute('href', '/ferienvermietung/abrechnungen/900')
+    await user.click(link)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ferienvermietung/abrechnungen/900'))
+    expect(await screen.findByRole('link', { name: 'Zurück zur Buchung' })).toHaveAttribute('href', '/ferienvermietung/buchungen/500')
+  })
+
+  it('links a cancelled booking with a cancellation payout', async () => {
+    mockApi(api(booking({ status: 'CANCELLED', statementId: 901 })))
+    renderApp('/ferienvermietung/buchungen/500')
+    expect(await screen.findByRole('link', { name: 'Abrechnung ansehen' })).toHaveAttribute('href', '/ferienvermietung/abrechnungen/901')
+  })
+
+  it('shows no statement link for a planned booking', async () => {
+    mockApi(api(booking({ status: 'PLANNED', statementId: null })))
+    renderApp('/ferienvermietung/buchungen/500')
+    expect(await screen.findByLabelText('Wichtige Angaben')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Abrechnung ansehen' })).not.toBeInTheDocument()
   })
 })
