@@ -15,7 +15,7 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run backend and frontend tests, lint and build; run the end-to-end tests `properties`, `finances`, `tenancies` and `layout`. All must be green.
+- [x] 3.1 Run backend and frontend tests, lint and build; run the end-to-end tests `properties`, `finances`, `tenancies` and `layout`. All must be green.
 
 ## Workflow follow-up
 
