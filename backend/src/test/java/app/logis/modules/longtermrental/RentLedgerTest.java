@@ -98,4 +98,25 @@ class RentLedgerTest {
         assertThat(a.months()).isEmpty();
         assertThat(a.due()).isEqualByComparingTo("0.00");
     }
+
+    @Test
+    void utilityResultDueInItsMonthEvenAfterTheEnd() {
+        var oneOff = new RentLedger.OneOff(LocalDate.parse("2028-03-15"), "Nebenkosten 2027", new BigDecimal("150.00"));
+        var a = RentLedger.compute(List.of(term("2027-01-01", "650.00", "150.00")), LocalDate.parse("2027-01-01"),
+                LocalDate.parse("2027-12-31"), paid("9600.00"), List.of(oneOff), LocalDate.parse("2028-03-20"));
+        assertThat(a.months().getLast().month()).isEqualTo(YearMonth.of(2028, 3));
+        assertThat(a.months().getLast().due()).isEqualByComparingTo("150.00");
+        assertThat(a.months()).hasSize(13);
+        assertThat(a.arrears()).isEqualByComparingTo("150.00");
+        assertThat(a.oneOffs()).containsExactly(oneOff);
+    }
+
+    @Test
+    void utilityCreditCountsLikeAPayment() {
+        var credit = new RentLedger.OneOff(LocalDate.parse("2028-03-15"), "Nebenkosten 2027", new BigDecimal("-100.00"));
+        var a = RentLedger.compute(List.of(term("2028-03-01", "650.00", "150.00")), LocalDate.parse("2028-03-01"), null,
+                paid(), List.of(credit), LocalDate.parse("2028-03-20"));
+        assertThat(a.months().getLast().open()).isEqualByComparingTo("700.00");
+        assertThat(a.arrears()).isEqualByComparingTo("700.00");
+    }
 }

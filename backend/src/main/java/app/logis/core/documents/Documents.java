@@ -51,6 +51,11 @@ public class Documents {
         jdbc.update("DELETE FROM core.documents WHERE owner_type = ? AND owner_id = ?", ownerType, ownerId);
     }
 
+    /** Deletes one document the server stored for the owner, e.g. a generated statement that is cancelled. */
+    public void delete(String ownerType, Long ownerId, Long id) {
+        jdbc.update("DELETE FROM core.documents WHERE owner_type = ? AND owner_id = ? AND id = ?", ownerType, ownerId, id);
+    }
+
     /** A stored document with its content, for owners that read their own documents again. */
     public record Stored(Long id, Long ownerId, String fileName, Instant createdAt, byte[] content) {
     }

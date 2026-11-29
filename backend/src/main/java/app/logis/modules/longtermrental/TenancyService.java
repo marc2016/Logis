@@ -49,6 +49,8 @@ class TenancyService {
     static final String TERM_BEFORE_START = "Die Miete muss nach dem Beginn des Mietverhältnisses gelten.";
     static final String TERM_BEFORE_NEW_START = "Eine spätere Miete gilt bereits vor dem neuen Beginn.";
     static final String HAS_PAYMENTS = "Das Mietverhältnis hat Zahlungen und kann nicht gelöscht werden";
+    static final String HAS_STATEMENT = "Das Mietverhältnis ist in einer Nebenkostenabrechnung und kann nicht "
+            + "gelöscht werden";
     static final String NOT_ENDED = "Mieterdaten können erst nach dem Ende des Mietverhältnisses gelöscht werden.";
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999.99");
 
@@ -227,6 +229,9 @@ class TenancyService {
         if (payments.exists(id)) {
             throw ApiException.conflict(HAS_PAYMENTS);
         }
+        if (store.hasUtilityResults(id)) {
+            throw ApiException.conflict(HAS_STATEMENT);
+        }
         documents.deleteAll(TenancyDocumentOwner.TYPE, id);
         store.delete(id);
     }
@@ -287,6 +292,7 @@ class TenancyService {
         var terms = store.rentTerms(ids);
         var today = GermanTime.today(clock);
         var paid = payments.ofTenancies(ids);
+        var oneOffs = store.utilityResults(ids);
         return tenancies.stream().filter(t -> summaries.containsKey(t.unitId())).map(t -> {
             var own = terms.getOrDefault(t.id(), List.of());
             var state = t.startDate().isAfter(today) ? State.FUTURE
@@ -296,7 +302,8 @@ class TenancyService {
                     .orElse(own.isEmpty() ? null : own.getFirst());
             var ownPayments = paid.getOrDefault(t.id(), List.of());
             var account = RentLedger.compute(own, t.startDate(), t.endDate(),
-                    ownPayments.stream().map(RentPaymentStore.Payment::amount).toList(), today);
+                    ownPayments.stream().map(RentPaymentStore.Payment::amount).toList(),
+                    oneOffs.getOrDefault(t.id(), List.of()), today);
             return new Details(t, summaries.get(t.unitId()), roles.get(t.unitId()), tenants.getOrDefault(t.id(), List.of()),
                     own, current, state, ownPayments, account);
         }).toList();

@@ -44,11 +44,15 @@ class RentPaymentController {
             Long accountId, String accountName, String note, long version) {
     }
 
+    /** A one-off entry such as the result of a utility statement; positive is due, negative a credit. */
+    record EntryView(LocalDate date, String label, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount) {
+    }
+
     record RentAccountView(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal due,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal paid,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal arrears,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal credit, boolean overdue, boolean canEdit,
-            List<MonthView> months, List<PaymentView> payments) {
+            List<MonthView> months, List<PaymentView> payments, List<EntryView> entries) {
 
         static RentAccountView of(RentPaymentService.RentAccount a) {
             var d = a.details();
@@ -64,7 +68,8 @@ class RentPaymentController {
                             p.version()))
                     .toList();
             return new RentAccountView(account.due(), account.paid(), account.arrears(), account.credit(),
-                    account.overdue(), editor, months, payments);
+                    account.overdue(), editor, months, payments, account.oneOffs().reversed().stream()
+                    .map(o -> new EntryView(o.date(), o.label(), o.amount())).toList());
         }
     }
 

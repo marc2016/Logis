@@ -22,9 +22,16 @@ final class RentLedger {
     record Month(YearMonth month, BigDecimal due, BigDecimal paid, BigDecimal open, boolean overdue) {
     }
 
+    /**
+     * A one-off amount such as the result of a utility statement (design D4 of utility-statements): positive is due,
+     * negative is a credit that counts like a payment.
+     */
+    record OneOff(LocalDate date, String label, BigDecimal amount) {
+    }
+
     /** {@code arrears} and {@code credit}: at most one of both is greater than zero. */
     record Account(List<Month> months, BigDecimal due, BigDecimal paid, BigDecimal arrears, BigDecimal credit,
-            boolean overdue) {
+            boolean overdue, List<OneOff> oneOffs) {
     }
 
     private RentLedger() {
@@ -32,22 +39,46 @@ final class RentLedger {
 
     static Account compute(List<RentTerm> terms, LocalDate start, LocalDate end, List<BigDecimal> payments,
             LocalDate today) {
-        var paidTotal = payments.stream().reduce(ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        return compute(terms, start, end, payments, List.of(), today);
+    }
+
+    static Account compute(List<RentTerm> terms, LocalDate start, LocalDate end, List<BigDecimal> payments,
+            List<OneOff> oneOffs, LocalDate today) {
+        var effective = oneOffs.stream().filter(o -> !o.date().isAfter(today))
+                .sorted(Comparator.comparing(OneOff::date)).toList();
+        // Credits count like payments.
+        var paidTotal = payments.stream().reduce(ZERO, BigDecimal::add)
+                .add(effective.stream().filter(o -> o.amount().signum() < 0).map(o -> o.amount().negate())
+                        .reduce(ZERO, BigDecimal::add))
+                .setScale(2, RoundingMode.HALF_UP);
         var months = new ArrayList<Month>();
         var dueTotal = ZERO;
         var current = YearMonth.from(today);
         var last = end == null || YearMonth.from(end).isAfter(current) ? current : YearMonth.from(end);
+        // A one-off after the end (e.g. a statement settled after moving out) extends the months.
+        for (var o : effective) {
+            if (YearMonth.from(o.date()).isAfter(last)) {
+                last = YearMonth.from(o.date());
+            }
+        }
         var sorted = terms.stream().sorted(Comparator.comparing(RentTerm::validFrom)).toList();
         var pool = paidTotal;
         if (!start.isAfter(today) && !sorted.isEmpty()) {
             for (var m = YearMonth.from(start); !m.isAfter(last); m = m.plusMonths(1)) {
+                var month = m;
                 var from = m.atDay(1).isBefore(start) ? start : m.atDay(1);
                 var to = end != null && end.isBefore(m.atEndOfMonth()) ? end : m.atEndOfMonth();
                 var total = termAt(sorted, from).total();
                 var days = to.toEpochDay() - from.toEpochDay() + 1;
-                var due = days == m.lengthOfMonth() ? total.setScale(2, RoundingMode.HALF_UP)
+                var rent = days <= 0 ? ZERO : days == m.lengthOfMonth() ? total.setScale(2, RoundingMode.HALF_UP)
                         : total.multiply(BigDecimal.valueOf(days))
                                 .divide(BigDecimal.valueOf(m.lengthOfMonth()), 2, RoundingMode.HALF_UP);
+                var due = rent.add(effective.stream().filter(o -> o.amount().signum() > 0)
+                        .filter(o -> YearMonth.from(o.date()).equals(month)).map(OneOff::amount)
+                        .reduce(ZERO, BigDecimal::add));
+                if (days <= 0 && due.signum() == 0) {
+                    continue;
+                }
                 var paid = pool.min(due);
                 pool = pool.subtract(paid);
                 var open = due.subtract(paid);
@@ -57,7 +88,7 @@ final class RentLedger {
         }
         var balance = paidTotal.subtract(dueTotal);
         return new Account(months, dueTotal, paidTotal, balance.signum() < 0 ? balance.negate() : ZERO,
-                balance.signum() > 0 ? balance : ZERO, months.stream().anyMatch(Month::overdue));
+                balance.signum() > 0 ? balance : ZERO, months.stream().anyMatch(Month::overdue), effective);
     }
 
     /** The term valid on the day: the last one starting on or before it, else the first. */

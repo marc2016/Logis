@@ -131,6 +131,31 @@ class TenancyStore {
                 tenancyId);
     }
 
+    // --- Utility statements -------------------------------------------------------------------------
+
+    /** Results of settled utility statements per tenancy, as one-off entries of the rent account. */
+    Map<Long, List<RentLedger.OneOff>> utilityResults(Collection<Long> tenancyIds) {
+        var result = new LinkedHashMap<Long, List<RentLedger.OneOff>>();
+        if (tenancyIds.isEmpty()) {
+            return result;
+        }
+        jdbc.query("SELECT r.tenancy_id, s.settled_on, s.period_from, s.period_to, r.result "
+                + "FROM longtermrental.utility_statement_results r "
+                + "JOIN longtermrental.utility_statements s ON s.id = r.statement_id "
+                + "WHERE s.state = 'SETTLED' AND r.result <> 0 AND r.tenancy_id = ANY(?) ORDER BY s.settled_on, s.id",
+                rs -> {
+                    result.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(new RentLedger.OneOff(
+                            rs.getDate(2).toLocalDate(), "Nebenkosten " + UtilityCalculation.periodLabel(
+                                    rs.getDate(3).toLocalDate(), rs.getDate(4).toLocalDate()), rs.getBigDecimal(5)));
+                }, (Object) tenancyIds.toArray(Long[]::new));
+        return result;
+    }
+
+    boolean hasUtilityResults(Long tenancyId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM "
+                + "longtermrental.utility_statement_results WHERE tenancy_id = ?)", Boolean.class, tenancyId));
+    }
+
     // --- Rent terms -------------------------------------------------------------------------------
 
     /** Terms per tenancy, oldest first. */

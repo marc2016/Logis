@@ -2,12 +2,12 @@
 
 ## 1. Backend
 
-- [ ] 1.1 `AllocableCosts` in `core/realestate` as a named interface (design D1). Verify with a test: only allocable costs in the period, with unit and allocation.
-- [ ] 1.2 Migration for statements, frozen costs and results with the overlap constraint (design D2). Verify: the backend starts; overlapping periods rejected.
-- [ ] 1.3 `UtilityCalculation` (design D3). Verify with a unit test per scenario of „Distribution of costs“ and „Result per tenancy“, plus vacancy, rounding remainder and missing data.
-- [ ] 1.4 Statement service and endpoints: start, read draft, settle, cancel, list; access by property and unit. Verify with `UtilityStatementsTest` for each scenario of „Draft“, „Settle and cancel“ and „Access“.
-- [ ] 1.5 One-off entries in `RentLedger` and the rent account (design D4). Verify with `RentLedgerTest` and `RentPaymentsTest` cases for both scenarios of „Utility statement in the rent account“.
-- [ ] 1.6 `UtilityStatementPdf` and storing it per tenancy (design D5). Verify with a test that reads the PDF text back: names, period, costs, shares, result.
+- [x] 1.1 `AllocableCosts` in `core/realestate` as a named interface (design D1). Verify with a test: only allocable costs in the period, with unit and allocation.
+- [x] 1.2 Migration for statements, frozen costs and results with the overlap constraint (design D2). Verify: the backend starts; overlapping periods rejected.
+- [x] 1.3 `UtilityCalculation` (design D3). Verify with a unit test per scenario of „Distribution of costs“ and „Result per tenancy“, plus vacancy, rounding remainder and missing data.
+- [x] 1.4 Statement service and endpoints: start, read draft, settle, cancel, list; access by property and unit. Verify with `UtilityStatementsTest` for each scenario of „Draft“, „Settle and cancel“ and „Access“.
+- [x] 1.5 One-off entries in `RentLedger` and the rent account (design D4). Verify with `RentLedgerTest` and `RentPaymentsTest` cases for both scenarios of „Utility statement in the rent account“.
+- [x] 1.6 `UtilityStatementPdf` and storing it per tenancy (design D5). Verify with a test that reads the PDF text back: names, period, costs, shares, result.
 
 ## 2. Frontend
 

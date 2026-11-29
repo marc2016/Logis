@@ -17,11 +17,11 @@ A user with at least `EDITOR` on a property SHALL be able to start a utility sta
 
 ### Requirement: Distribution of costs
 Each cost SHALL be shared by its key over the days of the period:
-- „nach Wohnfläche“: in proportion to living area times days, over all long-term units of the property;
-- „nach Personen“: in proportion to occupants times days of the tenancies;
-- „je Einheit gleich“: in proportion to days, each long-term unit counting once;
+- „nach Wohnfläche“: in proportion to living area times days, over all units of the property;
+- „nach Personen“: in proportion to occupants times days of the tenancies, a vacant day of a long-term unit counting as one person;
+- „je Einheit gleich“: in proportion to days, each unit of the property counting once;
 - „umlagefähig“ on a unit: to the tenancies of that unit in proportion to their days.
-Days on which a unit has no tenancy SHALL be the owner's share. Shares SHALL be rounded to cents.
+Days on which a long-term unit has no tenancy and units that are not let long-term SHALL be the owner's share. Shares SHALL be rounded to cents; the owner's share is the remainder.
 
 #### Scenario: By area over a full year
 - **WHEN** „Whg. 1“ has 60 m² and „Whg. 2“ 40 m², both rented all year, and the property tax is 1.000,00 „nach Wohnfläche“
@@ -47,7 +47,7 @@ For each tenancy the statement SHALL show its share per cost, the total share, t
 - **THEN** the result is a credit of 100,00
 
 ### Requirement: Settle and cancel
-„Abrechnen“ SHALL freeze a draft without missing data: its costs, shares and results MUST no longer change with later edits. Each tenancy SHALL get a PDF „Nebenkostenabrechnung <Zeitraum>“ as a document, listing the costs with their keys and the tenant's share, the advances and the result. „Stornieren“ SHALL undo a settled statement: its rent account entries and PDFs are removed and it becomes a draft again. Only one statement per property MUST cover a given day.
+„Abrechnen“ SHALL freeze a draft without missing data: its costs, shares and results MUST no longer change with later edits. Each tenancy SHALL get a PDF „Nebenkostenabrechnung <Zeitraum>“ as a document, listing the costs with their keys and the tenant's share, the advances and the result. „Stornieren“ SHALL undo a settled statement: its rent account entries and PDFs are removed and it becomes a draft again. A draft SHALL be deletable. Only one statement per property MUST cover a given day.
 
 #### Scenario: Settle
 - **WHEN** Anna settles the statement of „Haus Talblick“ for 2027
