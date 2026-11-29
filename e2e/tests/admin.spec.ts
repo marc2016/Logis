@@ -42,12 +42,13 @@ test('create a user, disable, enable and reset two-factor sign-in', async ({ bro
   await actions().click()
   await admin.getByRole('menuitem', { name: 'Deaktivieren' }).click()
   await admin.getByRole('dialog').getByRole('button', { name: 'Deaktivieren' }).click()
-  expect((await loginStage(baseURL!, username, credentials.password)).stage).toContain('401')
+  // The click only sends the request: wait until it took effect, as for the reset below.
+  await expect.poll(async () => (await loginStage(baseURL!, username, credentials.password)).stage).toContain('401')
 
   await actions().click()
   await admin.getByRole('menuitem', { name: 'Reaktivieren' }).click()
   await admin.getByRole('dialog').getByRole('button', { name: 'Reaktivieren' }).click()
-  expect((await loginStage(baseURL!, username, credentials.password)).stage).toBe('TOTP_REQUIRED')
+  await expect.poll(async () => (await loginStage(baseURL!, username, credentials.password)).stage).toBe('TOTP_REQUIRED')
 
   await actions().click()
   await admin.getByRole('menuitem', { name: '2FA zurücksetzen' }).click()
