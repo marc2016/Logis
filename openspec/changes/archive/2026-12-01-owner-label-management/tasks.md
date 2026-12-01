@@ -10,11 +10,11 @@
 
 ## 3. End-to-end
 
-- [ ] 3.1 `e2e/tests/owner-labels.spec.ts`: two spellings, rename, merge, the calendar bar shows the merged label. Row in `e2e/COVERAGE.md`; the page in `layout.spec.ts`. Verify on desktop and phone.
+- [x] 3.1 `e2e/tests/owner-labels.spec.ts`: two spellings, rename, merge, the calendar bar shows the merged label. Row in `e2e/COVERAGE.md`; the page in `layout.spec.ts`. Verify on desktop and phone.
 
 ## 4. Verification
 
-- [ ] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests. All must be green.
+- [x] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests. All must be green.
 
 ## Workflow follow-up
 

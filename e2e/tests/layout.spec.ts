@@ -27,9 +27,12 @@ test('list pages fit on phone and tablet screens', async ({ page, api }) => {
   const entity = await owner(api)
   const giro = await account(api, entity.id)
   await call(api, 'POST', '/api/transactions', { accountId: giro.id, bookingDate: '2030-02-03', amount: '-12.50', counterparty: 'Beispielmarkt' })
+  // Owner-use labels for the page „Labels“ (change owner-label-management).
+  await call(api, 'POST', '/api/vacationrental/bookings', { unitId: home.unitId, arrival: '2030-08-01', departure: '2030-08-05', kind: 'OWNER', labels: ['Familie mit einem längeren Namen', 'Freunde B'] })
 
   const problems = [
     ...(await check(page, '/ferienvermietung/buchungen', 'Buchungen')),
+    ...(await check(page, `/ferienvermietung/labels?unitId=${home.unitId}`, 'Labels')),
     ...(await check(page, '/finanzen/transaktionen', 'Transaktionen')),
     ...(await check(page, '/posteingang', 'Posteingang')),
     ...(await check(page, '/ferienvermietung/kalender', 'Kalender')),
