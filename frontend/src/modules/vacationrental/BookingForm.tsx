@@ -7,11 +7,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { DocumentList, PendingDocuments } from '@/components/DocumentList'
 import { uploadDocument } from '@/components/documents'
 import { FormError } from '@/components/FormError'
 import { AgencyPicker } from './AgencyPicker'
+import { LabelPicker } from './LabelPicker'
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { parseAmount, toInputValue } from '@/lib/money'
@@ -22,6 +24,7 @@ import {
   kindLabel,
   unitLabel,
   useInvalidateRental,
+  useOwnerLabels,
   useRentalUnits,
   type AgencyRef,
   type Booking,
@@ -141,12 +144,15 @@ export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved
   const [pets, setPets] = useState(String(booking?.pets ?? 0))
   const [rent, setRent] = useState(booking?.expectedRent ? toInputValue(booking.expectedRent) : '')
   const [guest, setGuest] = useState<Guest>(booking?.guest ?? EMPTY_GUEST)
+  const [note, setNote] = useState(booking?.note ?? '')
+  const [labels, setLabels] = useState<string[]>(booking?.labels ?? [])
+  const { data: knownLabels = [] } = useOwnerLabels(owner && unitId ? Number(unitId) : null)
   const [pending, setPending] = useState<File[]>([])
   const [error, setError] = useState<string | null>(null)
   const invalidate = useInvalidateRental()
 
   // Edits not saved yet: the values differ from the stored booking, or documents wait for upload.
-  const values = JSON.stringify([kind, unitId, arrival, departure, externalRef, adults, children, agency?.id ?? null, pets, rent, guest])
+  const values = JSON.stringify([kind, unitId, arrival, departure, externalRef, adults, children, agency?.id ?? null, pets, rent, guest, note, labels])
   const [initial] = useState(values)
   const dirty = values !== initial || pending.length > 0
   useEffect(() => {
@@ -171,6 +177,8 @@ export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved
         guest,
         version: booking?.version,
         kind,
+        note,
+        labels: owner ? labels : [],
       }
       const saved = isNew
         ? await api<Booking>('/api/vacationrental/bookings', { json: body })
@@ -292,6 +300,22 @@ export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved
           )}
         </div>
       </fieldset>
+
+      {!compact && (
+        <section className="space-y-4" aria-label="Notizen">
+          {owner && (
+            <div className="space-y-2">
+              <Label htmlFor="bk-labels">Wer war da?</Label>
+              <LabelPicker id="bk-labels" value={labels} onChange={setLabels} suggestions={knownLabels} disabled={!canEdit} />
+              {!canEdit && labels.length === 0 && <p className="text-sm text-muted-foreground">Keine Labels.</p>}
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="bk-note">Notiz</Label>
+            <Textarea id="bk-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} readOnly={!canEdit} placeholder={canEdit ? 'z. B. späte Anreise, Hinweise für die Reinigung' : undefined} />
+          </div>
+        </section>
+      )}
 
       {!owner && guestFieldsShown && (
         <>

@@ -32,7 +32,7 @@ function years(bookings: CalendarBooking[] = [], units = ['Haus Waldeck']) {
 }
 
 function stay(id: number, arrival: string, departure: string, guestName: string, status: CalendarBooking['status'] = 'PLANNED'): CalendarBooking {
-  return { id, arrival, departure, status, guestName, externalRef: null, reviewState: 'NONE', kind: 'GUEST', cancellationReported: false }
+  return { id, arrival, departure, status, guestName, externalRef: null, reviewState: 'NONE', kind: 'GUEST', cancellationReported: false, labels: [] }
 }
 
 const headings = () => screen.queryAllByRole('row').map((r) => r.getAttribute('aria-label'))
@@ -85,6 +85,14 @@ describe('Calendar by year', () => {
     renderApp('/ferienvermietung/kalender?year=2026')
     const bar = await within(await screen.findByRole('row', { name: 'November 2026' })).findByRole('button', { name: 'Eigenbelegung' })
     expect(bar).toHaveAttribute('data-kind', 'OWNER')
+  })
+
+  it('shows the labels of an owner use in its bar', async () => {
+    const owner = { ...stay(7, '2026-11-09', '2026-11-14', ''), guestName: null, kind: 'OWNER' as const, labels: ['Familie A', 'Freunde B'] }
+    mockApi({ ...base, ...years([owner]) })
+    renderApp('/ferienvermietung/kalender?year=2026')
+    const row = await screen.findByRole('row', { name: 'November 2026' })
+    expect(await within(row).findByRole('button', { name: 'Eigenbelegung · Familie A, Freunde B' })).toHaveTextContent('Eigenbelegung · Familie A, Freunde B')
   })
 
   it('shows a stay across the month and the year boundary in each month', async () => {

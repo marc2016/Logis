@@ -87,6 +87,10 @@ export interface Booking {
   pets: number
   reviewState: ReviewState
   proposal: BookingProposal | null
+  /** Free note, visible to everyone who sees the booking. */
+  note: string | null
+  /** Who stayed during an owner use; always empty for guest bookings. */
+  labels: string[]
   /** Only on a single booking, empty below EDITOR. */
   sources?: SourceRef[]
   /** Where each field's current value was found, keyed by field (`arrival`, `guestName`, …). */
@@ -189,6 +193,8 @@ export interface CalendarBooking {
   kind: BookingKind
   /** A mail reports that this booking was cancelled; the cancellation is not applied yet. */
   cancellationReported: boolean
+  /** Labels of an owner use. */
+  labels: string[]
 }
 
 export interface CalendarUnit {
@@ -224,6 +230,8 @@ export interface Overview {
   year: number
   months: MonthFigures[]
   total: MonthFigures
+  /** Owner-use nights per label, most first; `label` null for owner uses without a label. */
+  ownerLabels: { label: string | null; nights: number }[]
 }
 
 /** Year totals of one unit in the comparison „Alle Einheiten“. */
@@ -324,6 +332,20 @@ function query(params: Record<string, string | number | boolean | undefined | nu
 
 export function useRentalUnits() {
   return useQuery({ queryKey: rentalKeys.units, queryFn: () => api<RentalUnit[]>('/api/vacationrental/units') })
+}
+
+/** Labels already used by owner uses of the unit. */
+export function useOwnerLabels(unitId: number | null) {
+  return useQuery({
+    queryKey: ['vacationrental', 'owner-labels', unitId],
+    queryFn: () => api<string[]>(`/api/vacationrental/units/${unitId}/owner-labels`),
+    enabled: unitId !== null,
+  })
+}
+
+/** „Eigenbelegung“ with its labels, e.g. „Eigenbelegung · Familie A, Freunde B“. */
+export function ownerUseTitle(labels: string[]) {
+  return labels.length ? `Eigenbelegung · ${labels.join(', ')}` : 'Eigenbelegung'
 }
 
 export function useAgencies() {

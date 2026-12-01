@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 import { daysIn, nightsInMonth } from './calendar'
-import { CANCELLATION_REPORTED, kindLabel, statusLabel, type CalendarBooking } from './api'
+import { CANCELLATION_REPORTED, kindLabel, ownerUseTitle, statusLabel, type CalendarBooking } from './api'
 
 const MAX_DAYS = 31
 const monthShort = new Intl.DateTimeFormat('de-DE', { month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -119,7 +119,7 @@ export function CalendarGrid({ months, year, currentMonth, today, bookings, onOp
                 const span = nightsInMonth(b, month)
                 if (!span) return null
                 const owner = b.kind === 'OWNER'
-                const label = owner ? kindLabel.OWNER : (b.guestName ?? b.externalRef ?? 'Buchung')
+                const label = owner ? ownerUseTitle(b.labels ?? []) : (b.guestName ?? b.externalRef ?? 'Buchung')
                 const state = owner ? kindLabel.OWNER : statusLabel[b.status]
                 return (
                   <button

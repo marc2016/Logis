@@ -322,6 +322,7 @@ describe('Overview', () => {
     const overview: Overview = {
       unitId: 70,
       year: 2026,
+      ownerLabels: [],
       months,
       total: { month: 0, nights: 11, occupancy: 3, ownerNights: 5, settledNet: '540.00', plannedRent: '248.58' },
     }

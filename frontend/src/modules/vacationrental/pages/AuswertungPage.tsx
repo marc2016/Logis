@@ -145,6 +145,31 @@ export function AuswertungPage() {
               </TableFooter>
             </Table>
           </div>
+          {overview.ownerLabels.length > 0 && (
+            <section className="mt-6 space-y-2" aria-labelledby="owner-labels">
+              <h2 id="owner-labels" className="text-sm font-medium">
+                Eigenbelegung nach Label
+              </h2>
+              <div className="rounded-lg border">
+                <Table aria-label={`Eigenbelegung nach Label ${year}`}>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Label</TableHead>
+                      <TableHead className="text-right">Nächte</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {overview.ownerLabels.map((l) => (
+                      <TableRow key={l.label ?? ''}>
+                        <TableCell className={l.label === null ? 'text-muted-foreground' : undefined}>{l.label ?? 'ohne Label'}</TableCell>
+                        <TableCell className="text-right tabular-nums">{l.nights}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </section>
+          )}
         </>
       )}
 

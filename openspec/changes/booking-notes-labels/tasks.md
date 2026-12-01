@@ -9,8 +9,8 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 Note field in the booking dialog and on the booking page; label picker for owner uses (design D4). Verify with frontend tests: save note, choose existing and new labels, viewer sees the note without editing.
-- [ ] 2.2 Calendar bar text with labels and the evaluation list „Eigenbelegung nach Label“. Verify with `Kalender.test.tsx` and `Auswertung.test.tsx`.
+- [x] 2.1 Note field in the booking dialog and on the booking page; label picker for owner uses (design D4). Verify with frontend tests: save note, choose existing and new labels, viewer sees the note without editing.
+- [x] 2.2 Calendar bar text with labels and the evaluation list „Eigenbelegung nach Label“. Verify with `Kalender.test.tsx` and `Auswertung.test.tsx`.
 
 ## 3. End-to-end
 

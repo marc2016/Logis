@@ -22,6 +22,7 @@ function overview(year: number, overrides: Record<number, Partial<MonthFigures>>
   return {
     unitId: 70,
     year,
+    ownerLabels: [],
     months: months(overrides),
     total: { month: 0, nights: 11, occupancy: 3, ownerNights: 5, settledNet: '540.00', plannedRent: '248.58' },
   }
@@ -38,6 +39,28 @@ const base = {
 function total(t: Partial<MonthFigures>): MonthFigures {
   return { month: 0, nights: 0, occupancy: 0, ownerNights: 0, settledNet: '0.00', plannedRent: '0.00', ...t }
 }
+
+describe('Owner use by label', () => {
+  it('lists owner-use nights per label below the table', async () => {
+    mockApi({
+      ...base,
+      'GET /api/vacationrental/occupancy/overview?unitId=70&year=2026': {
+        body: { ...overview(2026), ownerLabels: [{ label: 'Familie A', nights: 8 }, { label: 'Freunde B', nights: 5 }, { label: null, nights: 2 }] },
+      },
+    })
+    renderApp('/ferienvermietung/auswertung?unitId=70&year=2026')
+    const table = await screen.findByRole('table', { name: 'Eigenbelegung nach Label 2026' })
+    expect(within(table).getByRole('row', { name: /Familie A/ })).toHaveTextContent('8')
+    expect(within(table).getByRole('row', { name: /ohne Label/ })).toHaveTextContent('2')
+  })
+
+  it('hides the list without owner uses', async () => {
+    mockApi({ ...base, 'GET /api/vacationrental/occupancy/overview?unitId=70&year=2026': { body: overview(2026) } })
+    renderApp('/ferienvermietung/auswertung?unitId=70&year=2026')
+    await screen.findByRole('figure', { name: 'Belegung je Monat 2026' })
+    expect(screen.queryByRole('table', { name: /Eigenbelegung nach Label/ })).not.toBeInTheDocument()
+  })
+})
 
 describe('Evaluation charts', () => {
   it('shows „Belegung“ and „Einnahmen“ above the table of a unit', async () => {
