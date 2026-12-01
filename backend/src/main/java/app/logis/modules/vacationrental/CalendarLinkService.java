@@ -25,9 +25,12 @@ class CalendarLinkService {
     private final CalendarLinkRepository links;
     private final BookingRepository bookings;
     private final RentalAccess access;
+    private final OwnerLabelStore labels;
     private final Clock clock;
 
-    CalendarLinkService(CalendarLinkRepository links, BookingRepository bookings, RentalAccess access, Clock clock) {
+    CalendarLinkService(CalendarLinkRepository links, BookingRepository bookings, RentalAccess access,
+            OwnerLabelStore labels, Clock clock) {
+        this.labels = labels;
         this.links = links;
         this.bookings = bookings;
         this.access = access;
@@ -81,7 +84,9 @@ class CalendarLinkService {
                             .filter(b -> !b.isCancelled())
                             .sorted(Comparator.comparing(Booking::getArrival))
                             .toList();
-                    return CalendarFeed.write(link.getName(), stays, link.isWithGuests(), Instant.now(clock));
+                    return CalendarFeed.write(link.getName(), stays,
+                            labels.ofBookings(stays.stream().filter(Booking::isOwnerUse).map(Booking::getId).toList()),
+                            link.isWithGuests(), Instant.now(clock));
                 });
     }
 

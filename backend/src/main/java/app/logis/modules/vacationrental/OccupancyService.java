@@ -27,9 +27,11 @@ class OccupancyService {
     private final StatementLineRepository lines;
     private final BookingService bookingService;
     private final RentalAccess access;
+    private final OwnerLabelStore labels;
 
     OccupancyService(BookingRepository bookings, StatementRepository statements, StatementLineRepository lines,
-            BookingService bookingService, RentalAccess access) {
+            BookingService bookingService, RentalAccess access, OwnerLabelStore labels) {
+        this.labels = labels;
         this.bookings = bookings;
         this.statements = statements;
         this.lines = lines;
@@ -38,7 +40,8 @@ class OccupancyService {
     }
 
     record CalendarBooking(Long id, LocalDate arrival, LocalDate departure, BookingStatus status, String guestName,
-            String externalRef, ReviewState reviewState, BookingKind kind, boolean cancellationReported) {
+            String externalRef, ReviewState reviewState, BookingKind kind, boolean cancellationReported,
+            List<String> labels) {
     }
 
     record CalendarUnit(Long id, String name, boolean archived, boolean canEdit, List<CalendarBooking> bookings) {
@@ -55,7 +58,12 @@ class OccupancyService {
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal plannedRent) {
     }
 
-    record Overview(Long unitId, int year, List<MonthFigures> months, MonthFigures total) {
+    /** Owner-use nights of a label in the year; {@code label} null for owner uses without a label. */
+    record LabelNights(String label, int nights) {
+    }
+
+    record Overview(Long unitId, int year, List<MonthFigures> months, MonthFigures total,
+            List<LabelNights> ownerLabels) {
     }
 
     /**
@@ -90,7 +98,7 @@ class OccupancyService {
                                         d.booking().getExternalRef(), d.booking().getReviewState(),
                                         d.booking().getKind(), d.booking().getProposal() != null
                                                 && d.booking().getProposal().type()
-                                                        == BookingProposal.Type.CANCELLATION))
+                                                        == BookingProposal.Type.CANCELLATION, d.labels()))
                                 .toList()))
                 .toList();
         return new Calendar(propertyId, units.getFirst().propertyName(), year, from, to, rows);
@@ -136,11 +144,22 @@ class OccupancyService {
         var stays = bookings.findForUnits(List.of(unitId), LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
         var settledIds = lines.findByBookingIdIn(stays.stream().map(Booking::getId).toList()).stream()
                 .map(StatementLine::getBookingId).collect(Collectors.toSet());
+        var labelsByBooking = labels.ofBookings(stays.stream().filter(b -> b.isOwnerUse() && !b.isCancelled())
+                .map(Booking::getId).toList());
+        var nightsByLabel = new java.util.LinkedHashMap<String, Integer>();
         for (var b : stays) {
             if (b.isCancelled()) {
                 continue;
             }
             var perMonth = Occupancy.nightsPerMonth(b.getArrival(), b.getDeparture(), year);
+            if (b.isOwnerUse()) {
+                var inYear = java.util.Arrays.stream(perMonth).sum();
+                var own = labelsByBooking.getOrDefault(b.getId(), List.of());
+                if (inYear > 0) {
+                    (own.isEmpty() ? java.util.Collections.<String>singletonList(null) : own)
+                            .forEach(l -> nightsByLabel.merge(l, inYear, Integer::sum));
+                }
+            }
             var target = b.isOwnerUse() ? ownerNights : nights;
             for (int m = 0; m < 12; m++) {
                 target[m] += perMonth[m];
@@ -170,7 +189,12 @@ class OccupancyService {
                 months.stream().mapToInt(MonthFigures::ownerNights).sum(),
                 settled.stream().reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add),
                 planned.stream().reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add));
-        return new Overview(unitId, year, months, total);
+        var ownerLabels = nightsByLabel.entrySet().stream()
+                .map(e -> new LabelNights(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparingInt(LabelNights::nights).reversed()
+                        .thenComparing(l -> l.label() == null ? "\uffff" : l.label().toLowerCase()))
+                .toList();
+        return new Overview(unitId, year, months, total, ownerLabels);
     }
 
     private static List<BigDecimal> zeros() {

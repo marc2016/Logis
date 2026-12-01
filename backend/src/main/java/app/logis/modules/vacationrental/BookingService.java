@@ -43,11 +43,12 @@ class BookingService {
     private final ApplicationEventPublisher events;
     private final AgencyService agencies;
     private final BookingSources sources;
+    private final OwnerLabelStore labels;
     private final Clock clock;
 
     BookingService(BookingRepository bookings, StatementLineRepository lines, RentalAccess access,
             Documents documents, ApplicationEventPublisher events, AgencyService agencies, BookingSources sources,
-            Clock clock) {
+            OwnerLabelStore labels, Clock clock) {
         this.bookings = bookings;
         this.lines = lines;
         this.access = access;
@@ -55,6 +56,7 @@ class BookingService {
         this.events = events;
         this.agencies = agencies;
         this.sources = sources;
+        this.labels = labels;
         this.clock = clock;
     }
 
@@ -83,8 +85,18 @@ class BookingService {
         }
     }
 
+    /**
+     * What only the user sets on a booking (change booking-notes-labels): mail imports and proposals never touch it.
+     * {@code null} leaves the value unchanged; an empty note or list clears it.
+     */
+    record Extras(String note, List<String> labels) {
+
+        static final Extras NONE = new Extras(null, null);
+    }
+
     /** A booking as the user may see it: contact data only from EDITOR on; {@code agency} may be null. */
-    record BookingDetails(Booking booking, UnitSummary unit, ShareRole role, Long statementId, Agency agency) {
+    record BookingDetails(Booking booking, UnitSummary unit, ShareRole role, Long statementId, Agency agency,
+            List<String> labels) {
 
         BookingStatus status() {
             return booking.isCancelled() ? BookingStatus.CANCELLED
@@ -170,13 +182,26 @@ class BookingService {
     // --- Writing -------------------------------------------------------------------------------
 
     BookingDetails create(Long userId, BookingInput input) {
+        return create(userId, input, Extras.NONE);
+    }
+
+    BookingDetails create(Long userId, BookingInput input, Extras extras) {
         var booking = new Booking(clock.instant());
         booking.setKind(input.kindOrGuest());
         apply(userId, booking, input);
-        return get(userId, save(booking).getId());
+        var names = applyExtras(booking, extras);
+        var saved = save(booking);
+        if (names != null) {
+            labels.replace(saved.getId(), saved.getUnitId(), names);
+        }
+        return get(userId, saved.getId());
     }
 
     BookingDetails update(Long userId, Long id, BookingInput input, Long version) {
+        return update(userId, id, input, version, Extras.NONE);
+    }
+
+    BookingDetails update(Long userId, Long id, BookingInput input, Long version, Extras extras) {
         var booking = requireEditable(userId, id);
         if (version == null || version != booking.getVersion()) {
             throw ApiException.conflict("Die Buchung wurde inzwischen geändert");
@@ -184,9 +209,47 @@ class BookingService {
         if (!booking.getUnitId().equals(input.unitId()) && settled(id)) {
             throw ApiException.badRequest("Die Einheit einer abgerechneten Buchung kann nicht geändert werden.");
         }
+        var previousUnit = booking.getUnitId();
         apply(userId, booking, input);
+        var names = applyExtras(booking, extras);
         save(booking);
+        if (names == null && !previousUnit.equals(booking.getUnitId())) {
+            // Labels belong to the unit: an owner use moved to another unit takes its labels there by name.
+            names = labels.ofBookings(List.of(id)).getOrDefault(id, List.of());
+        }
+        if (names != null) {
+            labels.replace(id, booking.getUnitId(), names);
+            labels.removeUnused();
+        }
         return get(userId, id);
+    }
+
+    /** Sets the note and returns the cleaned label names to store, or null to keep the labels. */
+    private static List<String> applyExtras(Booking booking, Extras extras) {
+        if (extras.note() != null) {
+            booking.setNote(text(extras.note(), 2000, "Die Notiz"));
+        }
+        if (extras.labels() == null) {
+            return null;
+        }
+        var names = new java.util.ArrayList<String>();
+        for (var raw : extras.labels()) {
+            var name = text(raw, 64, "Ein Label");
+            if (name != null && names.stream().noneMatch(n -> n.equalsIgnoreCase(name))) {
+                names.add(name);
+            }
+        }
+        if (!names.isEmpty() && !booking.isOwnerUse()) {
+            throw ApiException.badRequest("Nur eine Eigenbelegung kann Labels haben.");
+        }
+        return names;
+    }
+
+    /** The labels already used by owner uses of a visible unit. */
+    @Transactional(readOnly = true)
+    List<String> ownerLabels(Long userId, Long unitId) {
+        access.require(unitId, userId, ShareRole.VIEWER, UNIT_NOT_FOUND);
+        return labels.ofUnit(unitId);
     }
 
     BookingDetails setCancelled(Long userId, Long id, boolean cancelled) {
@@ -223,6 +286,8 @@ class BookingService {
         }
         documents.deleteAll(Booking.DOCUMENT_TYPE, id);
         bookings.delete(booking);
+        bookings.flush();
+        labels.removeUnused();
     }
 
     BookingDetails deleteGuest(Long userId, Long id) {
@@ -469,12 +534,14 @@ class BookingService {
         var summaries = access.summaries(list.stream().map(Booking::getUnitId).distinct().toList());
         var statementByBooking = lines.findByBookingIdIn(list.stream().map(Booking::getId).toList()).stream()
                 .collect(Collectors.toMap(StatementLine::getBookingId, StatementLine::getStatementId));
+        var labelsByBooking = labels.ofBookings(list.stream().map(Booking::getId).toList());
         var agencyById = agencies.byIds(list.stream().map(Booking::getAgencyId).filter(java.util.Objects::nonNull)
                 .distinct().toList());
         return list.stream()
                 .map(b -> new BookingDetails(b, summaries.get(b.getUnitId()), roles.get(b.getUnitId()),
                         statementByBooking.get(b.getId()), b.getAgencyId() == null ? null
-                                : agencyById.get(b.getAgencyId())))
+                                : agencyById.get(b.getAgencyId()),
+                        labelsByBooking.getOrDefault(b.getId(), List.of())))
                 .toList();
     }
 

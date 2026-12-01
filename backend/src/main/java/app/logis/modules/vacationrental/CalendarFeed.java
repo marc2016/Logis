@@ -18,6 +18,12 @@ final class CalendarFeed {
     }
 
     static String write(String calendarName, List<Booking> bookings, boolean withGuests, Instant now) {
+        return write(calendarName, bookings, java.util.Map.of(), withGuests, now);
+    }
+
+    /** {@code labels}: label names per owner use; notes are never written (change booking-notes-labels). */
+    static String write(String calendarName, List<Booking> bookings, java.util.Map<Long, List<String>> labels,
+            boolean withGuests, Instant now) {
         var out = new StringBuilder();
         line(out, "BEGIN:VCALENDAR");
         line(out, "VERSION:2.0");
@@ -31,7 +37,7 @@ final class CalendarFeed {
             line(out, "DTSTART;VALUE=DATE:" + DATE.format(booking.getArrival()));
             // DTEND is exclusive: the day after departure shows the event through the departure day.
             line(out, "DTEND;VALUE=DATE:" + DATE.format(booking.getDeparture().plusDays(1)));
-            line(out, "SUMMARY:" + escape(summary(booking, withGuests)));
+            line(out, "SUMMARY:" + escape(summary(booking, labels.getOrDefault(booking.getId(), List.of()), withGuests)));
             line(out, "TRANSP:OPAQUE");
             line(out, "END:VEVENT");
         }
@@ -40,8 +46,12 @@ final class CalendarFeed {
     }
 
     static String summary(Booking booking, boolean withGuests) {
+        return summary(booking, List.of(), withGuests);
+    }
+
+    static String summary(Booking booking, List<String> labels, boolean withGuests) {
         if (booking.isOwnerUse()) {
-            return "Eigenbelegung";
+            return labels.isEmpty() ? "Eigenbelegung" : "Eigenbelegung · " + String.join(", ", labels);
         }
         var review = booking.getReviewState() != ReviewState.NONE ? " ?" : "";
         if (!withGuests) {

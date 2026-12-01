@@ -571,6 +571,12 @@ class MailImportTest extends VacationRentalTest {
         getWith("/api/documents?ownerType=vacationrental.booking&ownerId=" + id, anna.session())
                 .andExpect(jsonPath("$[*].fileName", hasItem(containsString("Eigentümerblockung 275001"))));
 
+        // Labels and note set by hand survive the move by mail (change booking-notes-labels).
+        var edit = new HashMap<String, Object>(Map.of("unitId", unit, "arrival", "2027-06-09",
+                "departure", "2027-06-14", "kind", "OWNER", "externalRef", "275001", "version", 0,
+                "labels", java.util.List.of("Familie A"), "note", "Heizung prüfen"));
+        putJson("/api/vacationrental/bookings/" + id, edit, anna.session()).andExpect(status().isOk());
+
         // The same number with another period moves the owner use directly.
         var moved = new String(getClass().getResourceAsStream("/mails/fewo-owner-block.eml").readAllBytes(),
                 java.nio.charset.StandardCharsets.UTF_8)
@@ -581,14 +587,17 @@ class MailImportTest extends VacationRentalTest {
                 new Flags(), Date.from(clock.instant()));
         imports.pollNow(anna.id());
         getWith("/api/vacationrental/bookings/" + id, anna.session())
-                .andExpect(jsonPath("$.arrival").value("2027-06-10"));
+                .andExpect(jsonPath("$.arrival").value("2027-06-10"))
+                .andExpect(jsonPath("$.labels[0]").value("Familie A"))
+                .andExpect(jsonPath("$.note").value("Heizung prüfen"));
         getWith("/api/vacationrental/bookings", anna.session()).andExpect(jsonPath("$.totalItems").value(1));
     }
 
     @Test
     void ownerBlockTakesOverAnOwnerUseRecordedByHand() throws Exception {
         var body = new HashMap<String, Object>(Map.of("unitId", unit, "arrival", "2027-06-09",
-                "departure", "2027-06-14", "kind", "OWNER"));
+                "departure", "2027-06-14", "kind", "OWNER", "labels", java.util.List.of("Familie A"),
+                "note", "Heizung prüfen"));
         var id = ((Number) JsonPath.read(postJson("/api/vacationrental/bookings", body, anna.session())
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id")).longValue();
         deliver("fewo-owner-block.eml", null);
@@ -599,7 +608,9 @@ class MailImportTest extends VacationRentalTest {
         assertThat(((Number) item.get("linkId")).longValue()).isEqualTo(id);
         getWith("/api/vacationrental/bookings/" + id, anna.session())
                 .andExpect(jsonPath("$.externalRef").value("275001"))
-                .andExpect(jsonPath("$.agency.name").value("Fewo & Meer"));
+                .andExpect(jsonPath("$.agency.name").value("Fewo & Meer"))
+                .andExpect(jsonPath("$.labels[0]").value("Familie A"))
+                .andExpect(jsonPath("$.note").value("Heizung prüfen"));
         getWith("/api/vacationrental/bookings", anna.session()).andExpect(jsonPath("$.totalItems").value(1));
     }
 

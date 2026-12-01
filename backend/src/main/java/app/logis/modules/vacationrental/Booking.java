@@ -48,6 +48,9 @@ class Booking {
     @Column(nullable = false)
     private short pets;
 
+    @Column(length = 2000)
+    private String note;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private BookingKind kind = BookingKind.GUEST;
@@ -135,6 +138,15 @@ class Booking {
 
     void setAgencyId(Long agencyId) {
         this.agencyId = agencyId;
+    }
+
+    /** A free note, visible to everyone who sees the booking (change booking-notes-labels). */
+    String getNote() {
+        return note;
+    }
+
+    void setNote(String note) {
+        this.note = note;
     }
 
     int getPets() {

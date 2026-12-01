@@ -43,7 +43,11 @@ class BookingController {
     /** {@code kind} defaults to a guest booking and cannot change later. */
     record BookingRequest(Long unitId, LocalDate arrival, LocalDate departure, String externalRef,
             Integer adults, Integer children, BigDecimal expectedRent, Guest guest, Long agencyId, Integer pets,
-            Long version, BookingKind kind) {
+            Long version, BookingKind kind, String note, List<String> labels) {
+
+        BookingService.Extras extras() {
+            return new BookingService.Extras(note, labels);
+        }
 
         BookingService.BookingInput input() {
             return new BookingService.BookingInput(unitId, arrival, departure, externalRef, adults, children,
@@ -66,7 +70,7 @@ class BookingController {
             String externalRef, int adults, int children,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal expectedRent, BookingStatus status,
             Long statementId, Guest guest, boolean guestDeleted, boolean canEdit, long version, AgencyRef agency,
-            int pets, ReviewState reviewState, ProposalView proposal,
+            int pets, ReviewState reviewState, ProposalView proposal, String note, List<String> labels,
             @JsonInclude(JsonInclude.Include.NON_NULL) List<BookingSources.SourceRef> sources,
             @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, BookingSources.LocationView> locations,
             @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, BookingSources.LocationView> proposalLocations) {
@@ -84,7 +88,7 @@ class BookingController {
                     b.getArrival(), b.getDeparture(), b.nights(), b.getExternalRef(),
                     b.getAdults(), b.getChildren(), b.getExpectedRent(), d.status(), d.statementId(), d.guest(),
                     b.isGuestDeleted(), d.canEdit(), b.getVersion(), AgencyRef.of(d.agency()), b.getPets(), b.getReviewState(),
-                    ProposalView.of(b.getProposal(), d.canEdit()),
+                    ProposalView.of(b.getProposal(), d.canEdit()), b.getNote(), d.labels(),
                     sources == null ? null : sources.sources(), sources == null ? null : sources.locations(),
                     sources == null ? null : sources.proposalLocations());
         }
@@ -124,6 +128,12 @@ class BookingController {
                         e.getKey().propertyName(), e.getKey().propertyMultiUnit(),
                         e.getKey().archived() || e.getKey().propertyArchived(), e.getValue()))
                 .toList();
+    }
+
+    /** Labels already used by owner uses of the unit, for the label picker. */
+    @GetMapping("/units/{unitId}/owner-labels")
+    List<String> ownerLabels(@PathVariable Long unitId, @AuthenticationPrincipal LogisPrincipal me) {
+        return service.ownerLabels(me.userId(), unitId);
     }
 
     /** {@code sort} is {@code field,direction}, e.g. {@code arrival,desc} (default). */
@@ -172,13 +182,13 @@ class BookingController {
     @PostMapping("/bookings")
     @ResponseStatus(HttpStatus.CREATED)
     BookingView create(@RequestBody BookingRequest body, @AuthenticationPrincipal LogisPrincipal me) {
-        return view(service.create(me.userId(), body.input()));
+        return view(service.create(me.userId(), body.input(), body.extras()));
     }
 
     @PutMapping("/bookings/{id}")
     BookingView update(@PathVariable Long id, @RequestBody BookingRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        return view(service.update(me.userId(), id, body.input(), body.version()));
+        return view(service.update(me.userId(), id, body.input(), body.version(), body.extras()));
     }
 
     @PostMapping("/bookings/{id}/cancel")

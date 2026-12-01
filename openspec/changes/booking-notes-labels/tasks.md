@@ -2,10 +2,10 @@
 
 ## 1. Backend
 
-- [ ] 1.1 Migration for the note column, `owner_labels` and `booking_labels` (design D1). Verify with a migration test pinned to the previous version: existing bookings unchanged, no note, no labels.
-- [ ] 1.2 Note and labels in the booking API and service, labels endpoint, label cleanup and unit move (design D2). Verify with `BookingNotesLabelsTest` for each scenario of „Booking note“ and „Labels of owner uses“, incl. viewer sees the note and guest bookings reject labels.
-- [ ] 1.3 Mail and proposal paths keep note and labels (design D3). Verify with tests for an owner block notice moving the period, a notice setting the number of a hand-recorded owner use, and an applied proposed change.
-- [ ] 1.4 Feed title with labels and no note; evaluation `ownerLabels` (design D4). Verify with `CalendarLinksTest` and `OccupancyTest` cases for the new scenarios.
+- [x] 1.1 Migration for the note column, `owner_labels` and `booking_labels` (design D1). Verify with a migration test pinned to the previous version: existing bookings unchanged, no note, no labels.
+- [x] 1.2 Note and labels in the booking API and service, labels endpoint, label cleanup and unit move (design D2). Verify with `BookingNotesLabelsTest` for each scenario of „Booking note“ and „Labels of owner uses“, incl. viewer sees the note and guest bookings reject labels.
+- [x] 1.3 Mail and proposal paths keep note and labels (design D3). Verify with tests for an owner block notice moving the period, a notice setting the number of a hand-recorded owner use, and an applied proposed change.
+- [x] 1.4 Feed title with labels and no note; evaluation `ownerLabels` (design D4). Verify with `CalendarLinksTest` and `OccupancyTest` cases for the new scenarios.
 
 ## 2. Frontend
 
