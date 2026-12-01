@@ -2,7 +2,7 @@
 
 ## 1. Backend
 
-- [ ] 1.1 List, rename, merge and delete endpoints with access checks (design D1, D2). Verify with `OwnerLabelManagementTest` for each scenario of „Manage owner-use labels“, incl. a label of another unit and the viewer.
+- [x] 1.1 List, rename, merge and delete endpoints with access checks (design D1, D2). Verify with `OwnerLabelManagementTest` for each scenario of „Manage owner-use labels“, incl. a label of another unit and the viewer.
 
 ## 2. Frontend
 
