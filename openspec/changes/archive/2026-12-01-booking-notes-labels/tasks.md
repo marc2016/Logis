@@ -14,11 +14,11 @@
 
 ## 3. End-to-end
 
-- [ ] 3.1 `e2e/tests/booking-notes-labels.spec.ts`: owner use with two labels, label offered on the next owner use, bar text in the calendar, note on a guest booking. Row in `e2e/COVERAGE.md`. Verify on desktop and phone.
+- [x] 3.1 `e2e/tests/booking-notes-labels.spec.ts`: owner use with two labels, label offered on the next owner use, bar text in the calendar, note on a guest booking. Row in `e2e/COVERAGE.md`. Verify on desktop and phone.
 
 ## 4. Verification
 
-- [ ] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests (`booking-calendar`, `owner-use`, `evaluation`, `subscription`, `layout`, the new spec). All must be green.
+- [x] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests (`booking-calendar`, `owner-use`, `evaluation`, `subscription`, `layout`, the new spec). All must be green.
 
 ## Workflow follow-up
 

@@ -302,7 +302,7 @@ export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved
       </fieldset>
 
       {!compact && (
-        <section className="space-y-4" aria-label="Notizen">
+        <section className="space-y-4" aria-label="Weitere Angaben">
           {owner && (
             <div className="space-y-2">
               <Label htmlFor="bk-labels">Wer war da?</Label>
