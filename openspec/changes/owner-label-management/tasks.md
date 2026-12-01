@@ -6,7 +6,7 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 Page „Labels“ with navigation entry, rename and merge dialogs and delete with confirmation (design D3). Verify with `Labels.test.tsx`: list, rename, rename onto an existing name shows the message, merge, delete, viewer without actions.
+- [x] 2.1 Page „Labels“ with navigation entry, rename and merge dialogs and delete with confirmation (design D3). Verify with `Labels.test.tsx`: list, rename, rename onto an existing name shows the message, merge, delete, viewer without actions.
 
 ## 3. End-to-end
 

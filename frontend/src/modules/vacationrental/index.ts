@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { Navigate } from 'react-router'
-import { BarChart3Icon, CalendarDaysIcon, HandshakeIcon, HouseIcon, ListIcon, ReceiptTextIcon } from 'lucide-react'
+import { BarChart3Icon, CalendarDaysIcon, HandshakeIcon, HouseIcon, ListIcon, ReceiptTextIcon, TagsIcon } from 'lucide-react'
 import type { LogisModule } from '@/app/types'
 import { mailKindLabel, mailResultLabel } from './api'
 import { BookingMailActions } from './BookingMailActions'
@@ -19,10 +19,12 @@ export const vacationRentalModule: LogisModule = {
     { label: 'Abrechnungen', path: 'abrechnungen', icon: ReceiptTextIcon },
     { label: 'Auswertung', path: 'auswertung', icon: BarChart3Icon },
     { label: 'Vermittler', path: 'vermittler', icon: HandshakeIcon },
+    { label: 'Labels', path: 'labels', icon: TagsIcon },
   ],
   // Pages load on first use, so the module does not grow the main bundle.
   routes: [
     { index: true, element: createElement(Navigate, { to: 'buchungen', replace: true }) },
+    { path: 'labels', lazy: async () => ({ Component: (await import('./pages/LabelsPage')).LabelsPage }) },
     { path: 'buchungen', lazy: async () => ({ Component: (await import('./pages/BuchungenPage')).BuchungenPage }) },
     { path: 'pruefen', lazy: async () => ({ Component: (await import('./pages/ReviewStartPage')).ReviewStartPage }) },
     { path: 'buchungen/:bookingId', lazy: async () => ({ Component: (await import('./pages/BookingPage')).BookingPage }) },
