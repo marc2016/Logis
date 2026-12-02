@@ -1,6 +1,7 @@
 import { expect, request as playwrightRequest, test as base, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { call, clientIp, signIn, unique, type Credentials } from './api'
 import { ADMIN_STATE } from './global-setup'
+import { passwordToken } from './mail'
 
 export interface TestUser extends Credentials {
   displayName: string
@@ -8,16 +9,25 @@ export interface TestUser extends Credentials {
   id: number
 }
 
-/** Creates a user with a start password through the admin API (no sign-in yet). */
+/** Invites a user through the admin API and chooses their password through the mailed link (no sign-in yet). */
 export async function createUser(baseURL: string, prefix = 'e2e'): Promise<TestUser> {
   const admin = await playwrightRequest.newContext({ baseURL, storageState: ADMIN_STATE })
   const username = unique(`${prefix}.`)
   const password = `Start-${username}-2026`
   const displayName = `Test ${username}`
   const email = `${username}@example.org`
-  const created = await call<{ id: number }>(admin, 'POST', '/api/admin/users', { username, displayName, email, role: 'USER', password })
+  const created = await call<{ id: number }>(admin, 'POST', '/api/admin/users', { username, displayName, email, role: 'USER' })
   await admin.dispose()
+  await choosePassword(baseURL, await passwordToken(email), password)
   return { username, password, displayName, email, id: created.id }
+}
+
+/** Uses a password link as the invited person would, without signing in. */
+export async function choosePassword(baseURL: string, token: string, password: string) {
+  const anonymous = await playwrightRequest.newContext({ baseURL, extraHTTPHeaders: { 'X-Forwarded-For': clientIp() } })
+  await call(anonymous, 'GET', '/api/auth/me').catch(() => undefined)
+  await call(anonymous, 'POST', `/api/auth/password-link/${token}`, { password })
+  await anonymous.dispose()
 }
 
 /** A further user, signed in in its own browser context (e.g. to see what a share allows). Close `page.context()`. */

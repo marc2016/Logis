@@ -1,6 +1,6 @@
 import { request } from '@playwright/test'
 import { call, clientIp, signIn, unique } from '../support/api'
-import { adminPage, expect, test } from '../support/fixtures'
+import { adminPage, createUser, expect, test } from '../support/fixtures'
 
 type Stage = { stage: string }
 
@@ -17,23 +17,15 @@ async function loginStage(baseURL: string, username: string, password: string) {
   }
 }
 
-test('create a user, disable, enable and reset two-factor sign-in', async ({ browser, baseURL }) => {
+test('disable, enable and reset two-factor sign-in of a user', async ({ browser, baseURL }) => {
+  const created = await createUser(baseURL!, 'neu')
+  const username = created.username
   const admin = await adminPage(browser, baseURL!)
-  const username = unique('neu.')
-  const password = `Start-${username}-2026`
   await admin.goto('/einstellungen/benutzer')
-  await admin.getByRole('button', { name: 'Benutzer anlegen' }).click()
-  const dialog = admin.getByRole('dialog', { name: 'Benutzer anlegen' })
-  await dialog.getByLabel('Benutzername').fill(username)
-  await dialog.getByLabel('Anzeigename').fill(`Test ${username}`)
-  await dialog.getByLabel('E-Mail-Adresse').fill(`${username}@example.org`)
-  await dialog.getByLabel('Startpasswort').fill(password)
-  await dialog.getByRole('button', { name: 'Anlegen' }).click()
-  await expect(dialog).toBeHidden()
   await expect(admin.getByText(username, { exact: true })).toBeVisible()
 
-  // First sign-in of the new user: own password and two-factor setup.
-  const credentials = { username, password }
+  // First sign-in of the new user: two-factor setup.
+  const credentials = { username, password: created.password }
   const client = await request.newContext({ baseURL, extraHTTPHeaders: { 'X-Forwarded-For': clientIp() } })
   await signIn(client, credentials)
   await client.dispose()

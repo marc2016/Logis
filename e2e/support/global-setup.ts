@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { request, type FullConfig } from '@playwright/test'
-import { clientIp, signIn, type Credentials } from './api'
+import { call, clientIp, signIn, type Credentials } from './api'
 
 export const AUTH_DIR = path.join(import.meta.dirname, '..', '.auth')
 export const ADMIN_FILE = path.join(AUTH_DIR, 'admin.json')
@@ -23,6 +23,16 @@ export default async function globalSetup(config: FullConfig) {
   } finally {
     fs.writeFileSync(ADMIN_FILE, JSON.stringify(admin))
   }
+  // Test users are invited by mail (change user-invitations): the backend sends through the test mail server.
+  await call(context, 'PUT', '/api/admin/smtp', {
+    host: process.env.LOGIS_E2E_SMTP_BACKEND_HOST ?? 'greenmail',
+    port: Number(process.env.LOGIS_E2E_SMTP_BACKEND_PORT ?? 3025),
+    security: 'NONE',
+    username: null,
+    password: null,
+    fromAddress: 'logis@example.org',
+    fromName: null,
+  })
   await context.storageState({ path: ADMIN_STATE })
   await context.dispose()
 }

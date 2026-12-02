@@ -1,22 +1,15 @@
 import { call } from '../support/api'
 import { adminPage, expect, test } from '../support/fixtures'
-import { readMails } from '../support/mail'
+import { decodeMail, readMails } from '../support/mail'
 
 /** How the backend reaches the SMTP side of the test mail server. */
 const SMTP_HOST = process.env.LOGIS_E2E_SMTP_BACKEND_HOST ?? 'greenmail'
 const SMTP_PORT = Number(process.env.LOGIS_E2E_SMTP_BACKEND_PORT ?? 3025)
 
-/** Mail bodies and subjects as the test needs them: quoted-printable and encoded words decoded. */
-function decode(raw: string) {
-  const bytes = (s: string) =>
-    Buffer.from(s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), 'binary').toString('utf8')
-  return bytes(raw).replace(/=\?UTF-8\?Q\?([^?]*)\?=/gi, (_, q: string) => bytes(q.replace(/_/g, ' ')))
-}
-
 async function waitForMails(address: string, count: number) {
   let mails: string[] = []
   await expect(async () => {
-    mails = (await readMails(address)).map(decode)
+    mails = (await readMails(address)).map(decodeMail)
     expect(mails).toHaveLength(count)
   }).toPass({ timeout: 20_000 })
   return mails
@@ -57,7 +50,8 @@ test('admin sets up outgoing mail, a user changes their address with a code', as
   await expect(page.getByText(newAddress, { exact: true })).toBeVisible()
 
   // The old address learns about the change, without the full new address.
-  const [notice] = await waitForMails(user.email, 1)
+  // The first mail to the old address is the invitation (change user-invitations).
+  const [, notice] = await waitForMails(user.email, 2)
   expect(notice).toContain('Deine E-Mail-Adresse in Logis wurde geändert.')
   expect(notice).toContain('n…@example.org')
   expect(notice).not.toContain(newAddress)

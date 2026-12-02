@@ -14,6 +14,8 @@ function decode(raw: string) {
 }
 
 test('a sign-in from a new browser sends a warning mail, the same browser again does not', async ({ browser, baseURL, user }) => {
+  // Two sign-ins wait for fresh TOTP time steps of 30 seconds each.
+  test.slow()
   // The fixture signed the user in once (their first sign-in: no warning). Mail goes through the test server.
   const admin = await adminPage(browser, baseURL!)
   await call(admin.context().request, 'PUT', '/api/admin/smtp', {
@@ -34,7 +36,8 @@ test('a sign-in from a new browser sends a warning mail, the same browser again 
 
   let mails: string[] = []
   await expect(async () => {
-    mails = (await readMails(user.email)).map(decode)
+    // The invitation mail is in the mailbox already (change user-invitations).
+    mails = (await readMails(user.email)).map(decode).filter((m) => !m.includes('Subject: Einladung zu Logis'))
     expect(mails).toHaveLength(1)
   }).toPass({ timeout: 20_000 })
   expect(mails[0]).toContain('Subject: Neue Anmeldung bei Logis')
@@ -45,6 +48,6 @@ test('a sign-in from a new browser sends a warning mail, the same browser again 
   await call(context.request, 'POST', '/api/auth/logout')
   await signIn(context.request, user)
   await new Promise((r) => setTimeout(r, 3000))
-  expect(await readMails(user.email)).toHaveLength(1)
+  expect((await readMails(user.email)).map(decode).filter((m) => !m.includes('Subject: Einladung zu Logis'))).toHaveLength(1)
   await context.close()
 })

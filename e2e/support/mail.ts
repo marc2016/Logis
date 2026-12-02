@@ -263,3 +263,29 @@ export async function readMails(address: string): Promise<string[]> {
     socket.end()
   }
 }
+
+/** Mail bodies and subjects as the tests need them: quoted-printable and encoded words decoded. */
+export function decodeMail(raw: string) {
+  const bytes = (s: string) =>
+    Buffer.from(s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), 'binary').toString('utf8')
+  return bytes(raw).replace(/=\?UTF-8\?Q\?([^?]*)\?=/gi, (_, q: string) => bytes(q.replace(/_/g, ' ')))
+}
+
+/** Waits until `address` has at least `count` mails; returns them decoded, oldest first. */
+export async function waitForMails(address: string, count: number, timeout = 20_000) {
+  const until = Date.now() + timeout
+  for (;;) {
+    const mails = (await readMails(address)).map(decodeMail)
+    if (mails.length >= count) return mails
+    if (Date.now() > until) throw new Error(`Expected ${count} mails for ${address}, got ${mails.length}`)
+    await new Promise((r) => setTimeout(r, 300))
+  }
+}
+
+/** The token of the password link in the newest of at least `count` mails to `address` (change user-invitations). */
+export async function passwordToken(address: string, count = 1) {
+  const mails = await waitForMails(address, count)
+  const match = /\/passwort\/([A-Za-z0-9_-]+)/.exec(mails[mails.length - 1])
+  if (!match) throw new Error(`No password link in the mail to ${address}`)
+  return match[1]
+}

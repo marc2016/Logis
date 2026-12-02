@@ -23,9 +23,10 @@ async function expectSignedIn(page: Page) {
   await expect(page.getByRole('link', { name: 'Übersicht' })).toBeVisible()
 }
 
-test('first sign-in with two-factor setup, recovery codes and own password', async ({ page, baseURL }) => {
+test('first sign-in with two-factor setup and recovery codes', async ({ page, baseURL }) => {
+  // The user chose the password through the invitation link (change user-invitations).
   const user = await createUser(baseURL!, 'auth')
-  const password = `${user.password}-eigenes`
+  const password = user.password
 
   await page.goto('/')
   await firstStep(page, user.username, user.password)
@@ -40,11 +41,6 @@ test('first sign-in with two-factor setup, recovery codes and own password', asy
   await expect(codes).toHaveCount(10)
   const recovery = (await codes.first().textContent())!.trim()
   await page.getByRole('button', { name: 'Ich habe die Codes gesichert' }).click()
-
-  // The start password from the admin must be replaced.
-  await page.getByLabel('Neues Passwort').fill(password)
-  await page.getByLabel('Passwort wiederholen').fill(password)
-  await page.getByRole('button', { name: 'Passwort speichern' }).click()
   await expectSignedIn(page)
 
   // Sign out and in again with a code from the app.
