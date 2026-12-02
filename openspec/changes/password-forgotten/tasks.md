@@ -2,7 +2,7 @@
 
 ## 1. Backend
 
-- [ ] 1.1 Migration widening the purpose check, FORGOT links, the endpoint and sending after commit (design D1, D2). Verify with `PasswordForgottenTest` for each scenario of „Forgotten password“, plus: invitation and admin reset link stay valid, invited users get no mail, by e-mail address, no mail server.
+- [x] 1.1 Migration widening the purpose check, FORGOT links, the endpoint and sending after commit (design D1, D2). Verify with `PasswordForgottenTest` for each scenario of „Forgotten password“, plus: invitation and admin reset link stay valid, invited users get no mail, by e-mail address, no mail server.
 
 ## 2. Frontend
 
