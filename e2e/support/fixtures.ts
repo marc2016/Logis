@@ -15,7 +15,8 @@ export async function createUser(baseURL: string, prefix = 'e2e'): Promise<TestU
   const username = unique(`${prefix}.`)
   const password = `Start-${username}-2026`
   const displayName = `Test ${username}`
-  const email = `${username}@example.org`
+  // The invitation goes to an address of its own: tests use `<username>@example.org` as the mailbox they import.
+  const email = `konto.${username}@example.org`
   const created = await call<{ id: number }>(admin, 'POST', '/api/admin/users', { username, displayName, email, role: 'USER' })
   await admin.dispose()
   await choosePassword(baseURL, await passwordToken(email), password)

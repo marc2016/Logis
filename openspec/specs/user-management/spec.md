@@ -32,23 +32,31 @@ An admin SHALL see all users with username, display name, role, status (active/d
 - **THEN** they see all users with the details listed above
 
 ### Requirement: Create users
-An admin SHALL be able to create a user with username, display name, e-mail address, role and an initial password. Usernames MUST be unique, regardless of case. The e-mail address MUST be given and MUST be a valid address. The new user MUST change their password and set up two-factor authentication at first sign-in.
+An admin SHALL be able to invite a user with username, display name, e-mail address and role. Usernames MUST be unique, regardless of case. The e-mail address MUST be given and MUST be a valid address. Inviting SHALL create the user without a usable password and send a mail to the address with a link to choose a password, valid for 7 days. An admin MUST NOT set or see a password. Inviting MUST fail with „Für Einladungen bitte zuerst den Mailserver einrichten.“ while no outgoing mail server or no public address is configured, and no user MUST be created then. The new user MUST set up two-factor authentication at first sign-in.
 
 #### Scenario: Create
-- **WHEN** an admin creates a user "anna" with role `USER`, the address „anna@example.org“ and a valid initial password
-- **THEN** "anna" appears in the list as active with two-factor authentication pending and with the address
+- **WHEN** an admin invites "anna" with role `USER` and the address „anna@example.org“
+- **THEN** "anna" appears in the list as „Einladung offen“ with two-factor authentication pending, and „anna@example.org“ receives a mail with a link to choose a password
 
 #### Scenario: Duplicate username
-- **WHEN** an admin tries to create a user "Anna" and "anna" already exists
+- **WHEN** an admin tries to invite a user "Anna" and "anna" already exists
 - **THEN** the system rejects this with the message „Benutzername ist bereits vergeben“
 
 #### Scenario: Missing e-mail address
-- **WHEN** an admin tries to create a user without an e-mail address
+- **WHEN** an admin tries to invite a user without an e-mail address
 - **THEN** the system rejects this with the message „Bitte eine gültige E-Mail-Adresse angeben.“
 
+#### Scenario: No mail server
+- **WHEN** no outgoing mail server is configured and an admin invites "anna"
+- **THEN** the system rejects this with „Für Einladungen bitte zuerst den Mailserver einrichten.“ and "anna" does not exist
+
 #### Scenario: First sign-in of the new user
-- **WHEN** "anna" signs in for the first time with the initial password
-- **THEN** they must set up two-factor authentication and set their own password before they see the overview
+- **WHEN** "anna" has chosen her password through the link and signs in for the first time
+- **THEN** she must set up two-factor authentication before she sees the overview
+
+#### Scenario: Send the invitation again
+- **WHEN** "anna" lost the mail and an admin chooses „Einladung erneut senden“
+- **THEN** she receives a new link, and the link of the first mail no longer works
 
 ### Requirement: Edit users
 An admin SHALL be able to change a user's display name, role and e-mail address. A changed address MUST be a valid address. An address set by an admin takes effect without confirmation.
@@ -77,11 +85,11 @@ An admin SHALL be able to disable and re-enable users. Disabling MUST end every 
 - **THEN** they can sign in again with their previous credentials and their two-factor authentication
 
 ### Requirement: Reset password and two-factor authentication
-An admin SHALL be able to reset a user's password to a new initial password. They SHALL also be able to reset the user's two-factor authentication. In both cases every existing session of the user MUST end, and all their remembered devices MUST be forgotten. After two-factor authentication has been reset, the user MUST set it up again at the next sign-in, their old recovery codes MUST be invalid, and all their passkeys MUST be deleted.
+An admin SHALL be able to reset a user's password: the old password MUST stop working at once, and the user SHALL receive a mail with a link to choose a new password, valid for 24 hours. Resetting the password MUST fail with „Für Einladungen bitte zuerst den Mailserver einrichten.“ while no outgoing mail server or no public address is configured, and the password MUST stay unchanged then. They SHALL also be able to reset the user's two-factor authentication. In both cases every existing session of the user MUST end, and all their remembered devices MUST be forgotten. After two-factor authentication has been reset, the user MUST set it up again at the next sign-in, their old recovery codes MUST be invalid, and all their passkeys MUST be deleted.
 
 #### Scenario: Reset password
 - **WHEN** an admin resets the password of "anna"
-- **THEN** they can only sign in with the new initial password and must then set their own password
+- **THEN** her old password no longer works, and she receives a mail with a link to choose a new one
 
 #### Scenario: Reset two-factor authentication
 - **WHEN** an admin resets the two-factor authentication of "anna" because they lost their phone

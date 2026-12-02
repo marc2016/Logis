@@ -13,11 +13,11 @@
 
 ## 3. End-to-end
 
-- [ ] 3.1 `e2e/tests/invitation.spec.ts`: admin invites, the mail arrives at the test mail server, the link sets the password, sign-in with two-factor setup. Adapt `admin.spec.ts` and helpers that create users. Row in `e2e/COVERAGE.md`. Verify on desktop and phone.
+- [x] 3.1 `e2e/tests/invitation.spec.ts`: admin invites, the mail arrives at the test mail server, the link sets the password, sign-in with two-factor setup. Adapt `admin.spec.ts` and helpers that create users. Row in `e2e/COVERAGE.md`. Verify on desktop and phone.
 
 ## 4. Verification
 
-- [ ] 4.1 Run backend and frontend tests, lint, build and the full end-to-end suite. All must be green.
+- [x] 4.1 Run backend and frontend tests, lint, build and the full end-to-end suite. All must be green.
 
 ## Workflow follow-up
 
