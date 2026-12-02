@@ -6,7 +6,7 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 Link and form on the sign-in page; `FORGOT` on the page „Passwort festlegen“ (design D3). Verify with `LoginPage.test.tsx` and `PasswordLink.test.tsx`.
+- [x] 2.1 Link and form on the sign-in page; `FORGOT` on the page „Passwort festlegen“ (design D3). Verify with `LoginPage.test.tsx` and `PasswordLink.test.tsx`.
 
 ## 3. End-to-end
 

@@ -115,6 +115,7 @@ function PasswordStep({ onDone, passkeys }: StepProps & { passkeys: boolean }) {
   const [rememberMe, setRememberMe] = useState(takeRememberHint)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [forgotten, setForgotten] = useState(false)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -141,6 +142,8 @@ function PasswordStep({ onDone, passkeys }: StepProps & { passkeys: boolean }) {
     }
   }
 
+  if (forgotten) return <ForgottenStep initial={username} onBack={() => setForgotten(false)} />
+
   return (
     <Card>
       <CardHeader>
@@ -156,6 +159,9 @@ function PasswordStep({ onDone, passkeys }: StepProps & { passkeys: boolean }) {
           <div className="space-y-2">
             <Label htmlFor="password">Passwort</Label>
             <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <button type="button" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setForgotten(true)}>
+              Passwort vergessen?
+            </button>
           </div>
           <div className="flex items-center gap-2">
             <Checkbox id="remember-me" checked={rememberMe} onCheckedChange={(c) => setRememberMe(c === true)} />
@@ -172,6 +178,58 @@ function PasswordStep({ onDone, passkeys }: StepProps & { passkeys: boolean }) {
             </Button>
           )}
         </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** „Passwort vergessen?“: always the same answer, whether the account exists or not (spec authentication). */
+function ForgottenStep({ initial, onBack }: { initial: string; onBack: () => void }) {
+  const [login, setLogin] = useState(initial)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await api('/api/auth/password-forgotten', { json: { login } })
+      setSent(true)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Passwort vergessen</CardTitle>
+        <CardDescription>Du bekommst eine E-Mail mit einem Link, um ein neues Passwort festzulegen.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {sent ? (
+          <p role="status" className="text-sm">
+            Falls es dieses Konto gibt, haben wir eine E-Mail mit einem Link geschickt. Der Link gilt 1 Stunde.
+          </p>
+        ) : (
+          <form onSubmit={submit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="forgotten-login">Benutzername oder E-Mail-Adresse</Label>
+              <Input id="forgotten-login" autoComplete="username" value={login} onChange={(e) => setLogin(e.target.value)} required autoFocus />
+            </div>
+            <FormError message={error} />
+            <Button type="submit" className="w-full" disabled={busy}>
+              Link anfordern
+            </Button>
+          </form>
+        )}
+        <Button type="button" variant="ghost" className="w-full" onClick={onBack}>
+          Zurück zur Anmeldung
+        </Button>
       </CardContent>
     </Card>
   )

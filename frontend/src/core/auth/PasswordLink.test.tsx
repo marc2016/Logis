@@ -39,4 +39,12 @@ describe('Choose a password through a link', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Der Link ist abgelaufen oder wurde schon benutzt.')
     expect(screen.queryByLabelText('Neues Passwort')).not.toBeInTheDocument()
   })
+
+  it('shows the username for a forgotten-password link without the welcome', async () => {
+    mockApi({ ...anonymous, [`GET ${URL}`]: { body: { username: 'anna', purpose: 'FORGOT' } } })
+    renderApp('/passwort/tok123')
+    expect(await screen.findByText(/Dein Benutzername/)).toHaveTextContent('anna')
+    expect(screen.queryByText(/Willkommen/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Neues Passwort')).toBeInTheDocument()
+  })
 })

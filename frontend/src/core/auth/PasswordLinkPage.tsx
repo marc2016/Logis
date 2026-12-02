@@ -12,7 +12,7 @@ import { errorMessage } from '@/lib/errors'
 
 interface PasswordLink {
   username: string
-  purpose: 'INVITE' | 'RESET'
+  purpose: 'INVITE' | 'RESET' | 'FORGOT'
 }
 
 const INVALID = 'Der Link ist abgelaufen oder wurde schon benutzt.'

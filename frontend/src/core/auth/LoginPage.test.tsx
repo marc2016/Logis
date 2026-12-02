@@ -212,3 +212,27 @@ describe('Sign-in', () => {
     expect(await screen.findByRole('checkbox', { name: 'Angemeldet bleiben' })).not.toBeChecked()
   })
 })
+
+describe('Forgotten password', () => {
+  it('requests a link with the username and shows the same answer for every account', async () => {
+    let sent: unknown
+    mockApi({
+      'GET /api/auth/me': anonymous,
+      'POST /api/auth/password-forgotten': (init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body))
+        return { status: 204 }
+      },
+    })
+    renderApp('/login')
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Benutzername'), 'anna')
+    await user.click(screen.getByRole('button', { name: 'Passwort vergessen?' }))
+    // The username typed so far is taken over.
+    expect(screen.getByLabelText('Benutzername oder E-Mail-Adresse')).toHaveValue('anna')
+    await user.click(screen.getByRole('button', { name: 'Link anfordern' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Falls es dieses Konto gibt, haben wir eine E-Mail mit einem Link geschickt.')
+    expect(sent).toEqual({ login: 'anna' })
+    await user.click(screen.getByRole('button', { name: 'Zurück zur Anmeldung' }))
+    expect(await screen.findByRole('button', { name: 'Weiter' })).toBeInTheDocument()
+  })
+})
