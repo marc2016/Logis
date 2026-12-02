@@ -14,6 +14,7 @@ const admin: AdminUser = {
   totpEnabled: true,
   lastLoginAt: '2026-10-25T10:00:00Z',
   createdAt: '2026-10-01T10:00:00Z',
+  invitationPending: false,
 }
 
 function setup(extra: Parameters<typeof mockApi>[0] = {}) {
@@ -28,12 +29,12 @@ function setup(extra: Parameters<typeof mockApi>[0] = {}) {
 
 async function openCreateDialog() {
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Benutzer anlegen' }))
+  await user.click(await screen.findByRole('button', { name: 'Benutzer einladen' }))
   const dialog = await screen.findByRole('dialog')
   await user.type(within(dialog).getByLabelText('Benutzername'), 'anna')
   await user.type(within(dialog).getByLabelText('E-Mail-Adresse'), 'anna@example.org')
-  await user.type(within(dialog).getByLabelText('Startpasswort'), 'start-passwort-123')
-  await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }))
+  expect(within(dialog).queryByLabelText(/passwort/i)).not.toBeInTheDocument()
+  await user.click(within(dialog).getByRole('button', { name: 'Einladen' }))
   return dialog
 }
 
@@ -45,17 +46,46 @@ describe('User management', () => {
     expect(screen.getByText('Eingerichtet')).toBeInTheDocument()
   })
 
-  it('creates a user', async () => {
+  it('invites a user', async () => {
     let body: unknown
     setup({
       'POST /api/admin/users': (init) => {
         body = JSON.parse(String(init?.body))
-        return { status: 201, body: { ...admin, id: 2, username: 'anna', role: 'USER', totpEnabled: false } }
+        return { status: 201, body: { ...admin, id: 2, username: 'anna', email: 'anna@example.org', role: 'USER', totpEnabled: false, invitationPending: true } }
       },
     })
     await openCreateDialog()
-    expect(await screen.findByText('Benutzer „anna“ angelegt.')).toBeInTheDocument()
-    expect(body).toEqual({ username: 'anna', displayName: '', email: 'anna@example.org', role: 'USER', password: 'start-passwort-123' })
+    expect(await screen.findByText('Einladung an anna@example.org gesendet.')).toBeInTheDocument()
+    expect(body).toEqual({ username: 'anna', displayName: '', email: 'anna@example.org', role: 'USER' })
+  })
+
+  it('shows an open invitation, resends it and resets passwords by link', async () => {
+    const calls: string[] = []
+    const record = (name: string) => () => {
+      calls.push(name)
+      return { body: {} }
+    }
+    setup({
+      'GET /api/admin/users': {
+        body: [admin, { ...admin, id: 2, username: 'erika', displayName: 'Erika Musterfrau', email: 'erika@example.org', role: 'USER', totpEnabled: false, lastLoginAt: null, invitationPending: true }],
+      },
+      'POST /api/admin/users/2/resend-invitation': record('resend'),
+      'POST /api/admin/users/1/reset-password': record('reset'),
+    })
+    expect(await screen.findByText('Einladung offen')).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Aktionen für erika' }))
+    expect(screen.queryByRole('menuitem', { name: 'Passwort zurücksetzen' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('menuitem', { name: 'Einladung erneut senden' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Senden' }))
+    await waitFor(() => expect(calls).toEqual(['resend']))
+
+    await user.click(screen.getByRole('button', { name: 'Aktionen für admin' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Passwort zurücksetzen' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('admin@example.org bekommt einen Link (24 Stunden gültig)')
+    await user.click(within(dialog).getByRole('button', { name: 'Zurücksetzen' }))
+    await waitFor(() => expect(calls).toEqual(['resend', 'reset']))
   })
 
   it('shows the address and changes it', async () => {

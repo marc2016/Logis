@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { AuthGate } from '@/core/auth/AuthGate'
 import { LoginPage } from '@/core/auth/LoginPage'
+import { PasswordLinkPage } from '@/core/auth/PasswordLinkPage'
 import { DashboardPage } from '@/core/dashboard/DashboardPage'
 import { AccountPage } from '@/core/account/AccountPage'
 import { UsersPage } from '@/core/admin/users/UsersPage'
@@ -21,6 +22,7 @@ import { moduleRegistry } from './registry'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
+  { path: '/passwort/:token', element: <PasswordLinkPage /> },
   {
     element: <AuthGate />,
     children: [

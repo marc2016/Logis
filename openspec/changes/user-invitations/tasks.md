@@ -8,8 +8,8 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 User management: invite dialog, „Einladung offen“, resend, reset as confirmation (design D5). Verify with `UsersPage.test.tsx`.
-- [ ] 2.2 Page „Passwort festlegen“ (design D5). Verify with a frontend test: valid link, mismatching passwords, expired link.
+- [x] 2.1 User management: invite dialog, „Einladung offen“, resend, reset as confirmation (design D5). Verify with `UsersPage.test.tsx`.
+- [x] 2.2 Page „Passwort festlegen“ (design D5). Verify with a frontend test: valid link, mismatching passwords, expired link.
 
 ## 3. End-to-end
 

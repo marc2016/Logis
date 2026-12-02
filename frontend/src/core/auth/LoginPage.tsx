@@ -107,7 +107,9 @@ function handleStepError(error: unknown, setError: (m: string) => void, onRestar
 }
 
 function PasswordStep({ onDone, passkeys }: StepProps & { passkeys: boolean }) {
-  const [username, setUsername] = useState('')
+  const [params] = useSearchParams()
+  // Prefilled after choosing a password through a link (change user-invitations).
+  const [username, setUsername] = useState(params.get('benutzer') ?? '')
   const [password, setPassword] = useState('')
   // Checked after „Erneut anmelden“ in the admin area, where the device was remembered.
   const [rememberMe, setRememberMe] = useState(takeRememberHint)

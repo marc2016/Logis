@@ -40,6 +40,8 @@ export interface AdminUser {
   totpEnabled: boolean
   lastLoginAt: string | null
   createdAt: string
+  /** Invited and no password chosen yet. */
+  invitationPending: boolean
 }
 
 const usersKey = ['admin-users'] as const
@@ -73,19 +75,17 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('USER')
-  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const create = useMutation({
-    mutationFn: () => api<AdminUser>('/api/admin/users', { json: { username, displayName, email, role, password } }),
+    mutationFn: () => api<AdminUser>('/api/admin/users', { json: { username, displayName, email, role } }),
     onSuccess: (user) => {
       queryClient.invalidateQueries({ queryKey: usersKey })
-      toast.success(`Benutzer „${user.username}“ angelegt.`)
+      toast.success(`Einladung an ${user.email} gesendet.`)
       setUsername('')
       setDisplayName('')
       setEmail('')
       setRole('USER')
-      setPassword('')
       onOpenChange(false)
     },
     onError: (err) => setError(message(err)),
@@ -102,9 +102,10 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
       <DialogContent>
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Benutzer anlegen</DialogTitle>
+            <DialogTitle>Benutzer einladen</DialogTitle>
             <DialogDescription>
-              Der Benutzer muss beim ersten Login ein eigenes Passwort setzen und die Zwei-Faktor-Anmeldung einrichten.
+              Die Person bekommt eine E-Mail mit einem Link (7 Tage gültig), legt ihr Passwort selbst fest und richtet danach die
+              Zwei-Faktor-Anmeldung ein.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -123,17 +124,13 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
             <Label htmlFor="role">Rolle</Label>
             <RoleSelect value={role} onChange={setRole} />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="new-start-password">Startpasswort</Label>
-            <Input id="new-start-password" type="text" autoComplete="off" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </div>
           <FormError message={error} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Abbrechen
             </Button>
             <Button type="submit" disabled={create.isPending}>
-              Anlegen
+              Einladen
             </Button>
           </DialogFooter>
         </form>
@@ -205,54 +202,6 @@ function EditUserDialog({ user, onClose }: { user: AdminUser; onClose: () => voi
   )
 }
 
-function ResetPasswordDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-
-  const reset = useMutation({
-    mutationFn: () => api(`/api/admin/users/${user.id}/reset-password`, { json: { password } }),
-    onSuccess: () => {
-      toast.success(`Passwort von „${user.username}“ zurückgesetzt.`)
-      onClose()
-    },
-    onError: (err) => setError(message(err)),
-  })
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            setError(null)
-            reset.mutate()
-          }}
-          className="space-y-4"
-        >
-          <DialogHeader>
-            <DialogTitle>Passwort zurücksetzen</DialogTitle>
-            <DialogDescription>
-              {user.username} wird abgemeldet und muss nach dem nächsten Login ein eigenes Passwort festlegen.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="reset-password">Neues Startpasswort</Label>
-            <Input id="reset-password" type="text" autoComplete="off" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
-          </div>
-          <FormError message={error} />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Abbrechen
-            </Button>
-            <Button type="submit" disabled={reset.isPending}>
-              Zurücksetzen
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 interface Confirmation {
   title: string
@@ -304,7 +253,6 @@ export function UsersPage() {
   })
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<AdminUser | null>(null)
-  const [resetting, setResetting] = useState<AdminUser | null>(null)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
 
   function toggleEnabled(user: AdminUser) {
@@ -317,6 +265,26 @@ export function UsersPage() {
       confirmLabel: enable ? 'Reaktivieren' : 'Deaktivieren',
       run: () => api(`/api/admin/users/${user.id}`, { method: 'PATCH', json: { enabled: enable } }),
       success: enable ? 'Benutzer reaktiviert.' : 'Benutzer deaktiviert.',
+    })
+  }
+
+  function resetPassword(user: AdminUser) {
+    setConfirmation({
+      title: 'Passwort zurücksetzen?',
+      description: `Das bisherige Passwort von ${user.username} gilt sofort nicht mehr. ${user.email ?? 'Die hinterlegte Adresse'} bekommt einen Link (24 Stunden gültig), um ein neues festzulegen.`,
+      confirmLabel: 'Zurücksetzen',
+      run: () => api(`/api/admin/users/${user.id}/reset-password`, { method: 'POST' }),
+      success: 'Link zum neuen Passwort gesendet.',
+    })
+  }
+
+  function resendInvitation(user: AdminUser) {
+    setConfirmation({
+      title: 'Einladung erneut senden?',
+      description: `${user.email ?? user.username} bekommt einen neuen Link; der bisherige gilt dann nicht mehr.`,
+      confirmLabel: 'Senden',
+      run: () => api(`/api/admin/users/${user.id}/resend-invitation`, { method: 'POST' }),
+      success: 'Einladung erneut gesendet.',
     })
   }
 
@@ -334,11 +302,11 @@ export function UsersPage() {
     <>
       <PageHeader
         title="Benutzer"
-        description="Benutzer anlegen und verwalten. Eine Selbstregistrierung gibt es nicht."
+        description="Benutzer einladen und verwalten. Eine Selbstregistrierung gibt es nicht."
         actions={
           <Button onClick={() => setCreating(true)}>
             <PlusIcon />
-            Benutzer anlegen
+            Benutzer einladen
           </Button>
         }
       />
@@ -375,7 +343,9 @@ export function UsersPage() {
                   <Badge variant={user.role === 'ADMIN' ? 'default' : 'secondary'}>{roleLabel[user.role]}</Badge>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={user.enabled ? 'outline' : 'destructive'}>{user.enabled ? 'Aktiv' : 'Deaktiviert'}</Badge>
+                  <Badge variant={user.enabled ? 'outline' : 'destructive'}>
+                    {!user.enabled ? 'Deaktiviert' : user.invitationPending ? 'Einladung offen' : 'Aktiv'}
+                  </Badge>
                 </TableCell>
                 <TableCell>
                   <Badge variant="outline">{user.totpEnabled ? 'Eingerichtet' : 'Ausstehend'}</Badge>
@@ -390,7 +360,11 @@ export function UsersPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onSelect={() => setEditing(user)}>Bearbeiten</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setResetting(user)}>Passwort zurücksetzen</DropdownMenuItem>
+                      {user.invitationPending ? (
+                        <DropdownMenuItem onSelect={() => resendInvitation(user)}>Einladung erneut senden</DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem onSelect={() => resetPassword(user)}>Passwort zurücksetzen</DropdownMenuItem>
+                      )}
                       <DropdownMenuItem onSelect={() => resetTotp(user)}>2FA zurücksetzen</DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
@@ -410,7 +384,6 @@ export function UsersPage() {
       </div>
       <CreateUserDialog open={creating} onOpenChange={setCreating} />
       {editing && <EditUserDialog key={editing.id} user={editing} onClose={() => setEditing(null)} />}
-      {resetting && <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />}
       {confirmation && <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)} />}
     </>
   )
