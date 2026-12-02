@@ -32,11 +32,11 @@ class AdminUserController {
 
     /** Returned view - without hashes, secrets or codes. */
     record UserView(Long id, String username, String displayName, String email, Role role, boolean enabled,
-            boolean totpEnabled, Instant lastLoginAt, Instant createdAt) {
+            boolean totpEnabled, Instant lastLoginAt, Instant createdAt, boolean invitationPending) {
 
-        static UserView of(User u) {
+        static UserView of(User u, java.util.Set<Long> pending) {
             return new UserView(u.getId(), u.getUsername(), u.getDisplayName(), u.getEmail(), u.getRole(),
-                    u.isEnabled(), u.isTotpEnabled(), u.getLastLoginAt(), u.getCreatedAt());
+                    u.isEnabled(), u.isTotpEnabled(), u.getLastLoginAt(), u.getCreatedAt(), pending.contains(u.getId()));
         }
     }
 
@@ -47,8 +47,7 @@ class AdminUserController {
             String username,
             @Size(max = 128, message = "Der Anzeigename darf hoechstens 128 Zeichen lang sein.") String displayName,
             String email,
-            @NotNull(message = "Bitte eine Rolle waehlen.") Role role,
-            @NotBlank(message = "Bitte ein Startpasswort angeben.") String password) {
+            @NotNull(message = "Bitte eine Rolle waehlen.") Role role) {
     }
 
     record UpdateUserRequest(
@@ -58,33 +57,40 @@ class AdminUserController {
             Boolean enabled) {
     }
 
-    record ResetPasswordRequest(@NotBlank(message = "Bitte ein Startpasswort angeben.") String password) {
-    }
-
     @GetMapping
     List<UserView> list() {
-        return service.list().stream().map(UserView::of).toList();
+        var pending = service.pendingInvitations();
+        return service.list().stream().map(u -> UserView.of(u, pending)).toList();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     UserView create(@Valid @RequestBody CreateUserRequest body) {
-        return UserView.of(service.create(body.username(), body.displayName(), body.email(), body.role(), body.password()));
+        return view(service.invite(body.username(), body.displayName(), body.email(), body.role()));
     }
 
     @PatchMapping("/{id}")
     UserView update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest body,
             @AuthenticationPrincipal LogisPrincipal principal) {
-        return UserView.of(service.update(principal.userId(), id, body.displayName(), body.email(), body.role(), body.enabled()));
+        return view(service.update(principal.userId(), id, body.displayName(), body.email(), body.role(), body.enabled()));
     }
 
     @PostMapping("/{id}/reset-password")
-    UserView resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest body) {
-        return UserView.of(service.resetPassword(id, body.password()));
+    UserView resetPassword(@PathVariable Long id) {
+        return view(service.resetPassword(id));
+    }
+
+    @PostMapping("/{id}/resend-invitation")
+    UserView resendInvitation(@PathVariable Long id) {
+        return view(service.resendInvitation(id));
+    }
+
+    private UserView view(User user) {
+        return UserView.of(user, service.pendingInvitations());
     }
 
     @PostMapping("/{id}/reset-totp")
     UserView resetTotp(@PathVariable Long id) {
-        return UserView.of(service.resetTotp(id));
+        return view(service.resetTotp(id));
     }
 }

@@ -28,9 +28,11 @@ class UserAdminService {
     private final PasskeyService passkeys;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final PasswordLinks links;
 
     UserAdminService(UserRepository users, PasswordEncoder encoder, RecoveryCodeService recoveryCodes, PasskeyService passkeys, Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, PasswordLinks links) {
+        this.links = links;
         this.passkeys = passkeys;
         this.users = users;
         this.encoder = encoder;
@@ -44,19 +46,39 @@ class UserAdminService {
         return users.findAllByOrderByUsernameAsc();
     }
 
-    User create(String username, String displayName, String email, Role role, String password) {
+    /** Users whose invitation is still open (change user-invitations). */
+    @Transactional(readOnly = true)
+    java.util.Set<Long> pendingInvitations() {
+        return links.pendingInvitations();
+    }
+
+    /**
+     * Creates the user without a usable password and mails a link to choose one (spec user-management, „Create
+     * users“). A failed send rolls the user back.
+     */
+    User invite(String username, String displayName, String email, Role role) {
         var name = username.trim();
         var address = EmailAddress.require(email, EmailAddress.INVALID);
         if (users.existsByUsernameIgnoreCase(name)) {
             throw ApiException.conflict("Benutzername ist bereits vergeben");
         }
-        PasswordPolicy.requireValid(password);
+        links.requireMail();
         var display = displayName == null || displayName.isBlank() ? name : displayName.trim();
-        var user = new User(name, display, role, encoder.encode(password), clock.instant());
-        user.setPasswordChangeRequired(true);
+        var user = new User(name, display, role, encoder.encode(PasswordLinks.unusableSecret()), clock.instant());
         user.setEmail(address);
-        users.save(user);
+        users.saveAndFlush(user);
+        links.send(user, PasswordLinks.Purpose.INVITE);
         events.publishEvent(new UserCreatedEvent(user.getId(), user.getDisplayName()));
+        return user;
+    }
+
+    /** A new invitation link; only while the invitation is open. */
+    User resendInvitation(Long id) {
+        var user = load(id);
+        if (!links.pendingInvitations().contains(id)) {
+            throw ApiException.conflict("Die Einladung wurde bereits angenommen.");
+        }
+        links.send(user, PasswordLinks.Purpose.INVITE);
         return user;
     }
 
@@ -93,11 +115,13 @@ class UserAdminService {
         return user;
     }
 
-    User resetPassword(Long id, String password) {
-        PasswordPolicy.requireValid(password);
+    /** The old password stops working at once; the user chooses a new one through a mailed link. */
+    User resetPassword(Long id) {
         var user = load(id);
-        user.setPasswordHash(encoder.encode(password));
-        user.setPasswordChangeRequired(true);
+        links.requireMail();
+        user.setPasswordHash(encoder.encode(PasswordLinks.unusableSecret()));
+        user.setPasswordChangeRequired(false);
+        links.send(user, PasswordLinks.Purpose.RESET);
         user.setFailedAttempts(0);
         user.setLockedUntil(null);
         user.invalidateSessions();

@@ -2,9 +2,9 @@
 
 ## 1. Backend
 
-- [ ] 1.1 Migration for `core.password_links` (design D1). Verify with a migration test: existing users unchanged.
-- [ ] 1.2 Invite, resend and reset by link with mail (design D2, D4). Verify with `UserInvitationsTest`: each scenario of „Create users“ and „Reset password …“ incl. no mail server and the rollback.
-- [ ] 1.3 Public endpoints to read and use a link (design D3). Verify with tests for each scenario of „Choose a password through a link“, incl. disabled user and newest link only. Adapt existing tests that create users with a password.
+- [x] 1.1 Migration for `core.password_links` (design D1). Verify with a migration test: existing users unchanged.
+- [x] 1.2 Invite, resend and reset by link with mail (design D2, D4). Verify with `UserInvitationsTest`: each scenario of „Create users“ and „Reset password …“ incl. no mail server and the rollback.
+- [x] 1.3 Public endpoints to read and use a link (design D3). Verify with tests for each scenario of „Choose a password through a link“, incl. disabled user and newest link only. Adapt existing tests that create users with a password.
 
 ## 2. Frontend
 

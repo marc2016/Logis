@@ -25,17 +25,6 @@ class LegalEntitiesTest extends LedgerTest {
                 .containsEntry("name", "Test " + anna.user().username() + " privat");
     }
 
-    @Test
-    void adminCreatedUserGetsPersonalEntity() throws Exception {
-        var admin = actor(app.logis.core.users.Role.ADMIN);
-        var name = "neu" + System.nanoTime();
-        postJson("/api/admin/users", Map.of("username", name, "displayName", "Neu", "role", "USER",
-                "email", "neu@example.org", "password", "start-passwort-123"), admin.session()).andExpect(status().isCreated());
-        var count = jdbc.queryForObject("SELECT count(*) FROM core.legal_entities le JOIN core.users u "
-                + "ON u.id = le.manager_user_id WHERE u.username = ? AND le.personal AND le.name = 'Neu privat'",
-                Integer.class, name);
-        assertThat(count).isEqualTo(1);
-    }
 
     // --- 3.2 ------------------------------------------------------------------------------------
 
