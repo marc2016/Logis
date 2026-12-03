@@ -10,7 +10,19 @@ public interface MailSender {
     boolean configured();
 
     /** Sends a plain-text mail; throws {@link MailSendException} if sending is not set up or failed. */
-    void send(String to, String subject, String text);
+    default void send(String to, String subject, String text) {
+        send(new Message(java.util.List.of(to), java.util.List.of(), subject, text, java.util.List.of()));
+    }
+
+    /** Sends one mail to several addresses with copies and attachments (change utility-statement-mail). */
+    void send(Message message);
+
+    record Attachment(String fileName, String contentType, byte[] content) {
+    }
+
+    record Message(java.util.List<String> to, java.util.List<String> cc, String subject, String text,
+            java.util.List<Attachment> attachments) {
+    }
 
     class MailSendException extends RuntimeException {
 

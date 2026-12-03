@@ -30,12 +30,13 @@ class SmtpMailSender implements MailSender {
 
     @Override
     @Transactional(readOnly = true)
-    public void send(String to, String subject, String text) {
+    public void send(Message message) {
         var current = settings.current()
                 .orElseThrow(() -> new MailSendException("Der E-Mail-Versand ist nicht eingerichtet.", true, null));
+        var to = message.to().isEmpty() ? null : message.to().getFirst();
         try {
-            smtp.send(config(current, cipher),
-                    new SmtpClient.Mail(current.getFromAddress(), current.getFromName(), to, subject, text));
+            smtp.send(config(current, cipher), new SmtpClient.Mail(current.getFromAddress(), current.getFromName(),
+                    message.to(), message.cc(), message.subject(), message.text(), message.attachments()));
         } catch (SmtpClient.SmtpException ex) {
             // Never the text or the full address: only where it should have gone and why it failed.
             var cause = ex.getCause() == null ? ex : ex.getCause();

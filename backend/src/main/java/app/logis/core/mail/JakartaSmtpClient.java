@@ -33,11 +33,19 @@ class JakartaSmtpClient implements SmtpClient {
         try {
             var sender = sender(config);
             var message = sender.createMimeMessage();
-            var helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
+            var multipart = !mail.attachments().isEmpty();
+            var helper = new MimeMessageHelper(message, multipart, StandardCharsets.UTF_8.name());
             helper.setFrom(new InternetAddress(mail.fromAddress(), mail.fromName(), StandardCharsets.UTF_8.name()));
-            helper.setTo(mail.to());
+            helper.setTo(mail.to().toArray(String[]::new));
+            if (!mail.cc().isEmpty()) {
+                helper.setCc(mail.cc().toArray(String[]::new));
+            }
             helper.setSubject(mail.subject());
             helper.setText(mail.text(), false);
+            for (var a : mail.attachments()) {
+                helper.addAttachment(a.fileName(), new org.springframework.core.io.ByteArrayResource(a.content()),
+                        a.contentType());
+            }
             sender.send(message);
         } catch (MessagingException | MailException | UnsupportedEncodingException ex) {
             throw new SmtpException(ex);

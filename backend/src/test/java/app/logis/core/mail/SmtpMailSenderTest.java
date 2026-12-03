@@ -61,6 +61,29 @@ class SmtpMailSenderTest extends IntegrationTest {
     }
 
     @Test
+    void sendsToSeveralAddressesWithACopyAndAnAttachment() throws Exception {
+        settings(greenMail.getSmtp().getPort(), "geheim");
+        var pdf = "%PDF-1.4 Beispiel".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        sender.send(new MailSender.Message(java.util.List.of("erika@example.org", "max@example.org"),
+                java.util.List.of("anna@example.org"), "Nebenkostenabrechnung 2027", "Hallo,\nanbei die Abrechnung.",
+                java.util.List.of(new MailSender.Attachment("Nebenkostenabrechnung 2027.pdf", "application/pdf", pdf))));
+
+        // GreenMail stores the mail once per recipient, the copy included.
+        var received = greenMail.getReceivedMessages();
+        assertThat(received).hasSize(3);
+        var mail = received[0];
+        assertThat(mail.getRecipients(jakarta.mail.Message.RecipientType.TO)).extracting(Object::toString)
+                .containsExactly("erika@example.org", "max@example.org");
+        assertThat(mail.getRecipients(jakarta.mail.Message.RecipientType.CC)).extracting(Object::toString)
+                .containsExactly("anna@example.org");
+        var parts = (jakarta.mail.Multipart) mail.getContent();
+        var attachment = parts.getBodyPart(1);
+        assertThat(attachment.getFileName()).isEqualTo("Nebenkostenabrechnung 2027.pdf");
+        assertThat(attachment.getContentType()).startsWith("application/pdf");
+        assertThat(attachment.getInputStream().readAllBytes()).isEqualTo(pdf);
+    }
+
+    @Test
     void notConfigured() {
         assertThat(sender.configured()).isFalse();
         assertThatThrownBy(() -> sender.send("erika@example.org", "Betreff", "Text"))

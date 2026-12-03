@@ -51,7 +51,12 @@ class UtilityStatementService {
 
     record TenancyResult(Long tenancyId, Long unitId, String unitName, List<String> tenants, LocalDate start,
             LocalDate end, Integer occupants, int days, Map<Long, BigDecimal> shares, BigDecimal share,
-            BigDecimal advances, BigDecimal result, Long documentId) {
+            BigDecimal advances, BigDecimal result, Long documentId, java.time.Instant sentAt, String sentTo,
+            List<String> emails, List<String> withoutEmail) {
+    }
+
+    /** The statement after sending, with what could not be sent per tenancy. */
+    record Sent(View view, List<String> problems) {
     }
 
     /** {@code results}: only those of tenancies the user may see. */
@@ -75,9 +80,14 @@ class UtilityStatementService {
     private final UnitAccess units;
     private final Documents documents;
     private final Clock clock;
+    private final app.logis.core.mail.MailSender mail;
+    private final app.logis.core.users.UserContacts contacts;
 
     UtilityStatementService(UtilityStatementStore store, TenancyStore tenancies, AllocableCosts allocable,
-            UnitAccess units, Documents documents, Clock clock) {
+            UnitAccess units, Documents documents, Clock clock, app.logis.core.mail.MailSender mail,
+            app.logis.core.users.UserContacts contacts) {
+        this.mail = mail;
+        this.contacts = contacts;
         this.store = store;
         this.tenancies = tenancies;
         this.allocable = allocable;
@@ -241,7 +251,7 @@ class UtilityStatementService {
             var rows = tenancyRows(frozen.stream().map(UtilityStatementStore.Result::tenancyId).toList(),
                     frozen.stream().map(UtilityStatementStore.Result::unitId).distinct().toList());
             results = frozen.stream().map(r -> result(rows.get(r.tenancyId()), unitNames, r.days(), r.shares(),
-                    r.share(), r.advances(), r.result(), r.documentId())).toList();
+                    r.share(), r.advances(), r.result(), r.documentId(), r.sentAt(), r.sentTo())).toList();
             missing = List.of();
         } else {
             var calculation = calculate(statement, property);
@@ -254,13 +264,15 @@ class UtilityStatementService {
             var rows = tenancyRows(visible.stream().map(UtilityCalculation.TenancyResult::tenancyId).toList(),
                     visible.stream().map(UtilityCalculation.TenancyResult::unitId).distinct().toList());
             results = visible.stream().map(r -> result(rows.get(r.tenancyId()), unitNames, r.days(), r.shares(),
-                    r.share(), r.advances(), r.result(), null)).toList();
+                    r.share(), r.advances(), r.result(), null, null, null)).toList();
             missing = calculation.missing();
         }
         return new View(statement, property, lines, results, missing);
     }
 
-    private record TenancyRow(TenancyStore.Tenancy tenancy, List<String> tenants) {
+    /** {@code emails}: addresses of the tenants; {@code withoutEmail}: names of tenants without one. */
+    private record TenancyRow(TenancyStore.Tenancy tenancy, List<String> tenants, List<String> emails,
+            List<String> withoutEmail) {
     }
 
     private Map<Long, TenancyRow> tenancyRows(List<Long> tenancyIds, List<Long> unitIds) {
@@ -268,18 +280,90 @@ class UtilityStatementService {
         var result = new LinkedHashMap<Long, TenancyRow>();
         for (var t : tenancies.ofUnits(unitIds)) {
             if (tenancyIds.contains(t.id())) {
-                result.put(t.id(), new TenancyRow(t, t.tenantsDeleted() ? List.of()
-                        : tenants.getOrDefault(t.id(), List.of()).stream().map(TenancyStore.Tenant::name).toList()));
+                var own = t.tenantsDeleted() ? List.<TenancyStore.Tenant>of() : tenants.getOrDefault(t.id(), List.of());
+                result.put(t.id(), new TenancyRow(t, own.stream().map(TenancyStore.Tenant::name).toList(),
+                        own.stream().map(TenancyStore.Tenant::email).filter(e -> e != null && !e.isBlank()).toList(),
+                        own.stream().filter(x -> x.email() == null || x.email().isBlank())
+                                .map(TenancyStore.Tenant::name).toList()));
             }
         }
         return result;
     }
 
     private static TenancyResult result(TenancyRow row, Map<Long, String> unitNames, int days,
-            Map<Long, BigDecimal> shares, BigDecimal share, BigDecimal advances, BigDecimal result, Long documentId) {
+            Map<Long, BigDecimal> shares, BigDecimal share, BigDecimal advances, BigDecimal result, Long documentId,
+            java.time.Instant sentAt, String sentTo) {
         var t = row.tenancy();
         return new TenancyResult(t.id(), t.unitId(), unitNames.get(t.unitId()), row.tenants(), t.startDate(),
-                t.endDate(), t.occupants(), days, shares, share, advances, result, documentId);
+                t.endDate(), t.occupants(), days, shares, share, advances, result, documentId, sentAt, sentTo,
+                row.emails(), row.withoutEmail());
+    }
+
+    // --- Sending (change utility-statement-mail) ---------------------------------------------------
+
+    static final String NO_MAIL = "Für den Versand bitte zuerst den Mailserver einrichten.";
+
+    /** Mails the PDF of each chosen visible tenancy (all if empty) to its tenants, with a copy to the sender. */
+    @Transactional
+    Sent send(Long userId, Long id, List<Long> tenancyIds) {
+        var view = get(userId, id);
+        requireEditor(view.property());
+        if (view.statement().state() != State.SETTLED) {
+            throw ApiException.conflict(NOT_SETTLED);
+        }
+        if (!mail.configured()) {
+            throw ApiException.conflict(NO_MAIL);
+        }
+        var copy = contacts.ownEmail(userId);
+        var period = UtilityCalculation.periodLabel(view.statement().from(), view.statement().to());
+        var frozen = store.results(id);
+        var problems = new java.util.ArrayList<String>();
+        for (var r : view.results()) {
+            if (tenancyIds != null && !tenancyIds.isEmpty() && !tenancyIds.contains(r.tenancyId())) {
+                continue;
+            }
+            var label = r.tenants().isEmpty() ? r.unitName() : String.join(", ", r.tenants());
+            if (r.emails().isEmpty()) {
+                problems.add(label + ": keine E-Mail-Adresse");
+                continue;
+            }
+            var stored = frozen.stream().filter(f -> f.tenancyId().equals(r.tenancyId())).findFirst().orElseThrow();
+            var pdf = documents.contents(TenancyDocumentOwner.TYPE, r.tenancyId(), "application/pdf").stream()
+                    .filter(d -> d.id().equals(stored.documentId())).findFirst().orElse(null);
+            if (pdf == null) {
+                problems.add(label + ": PDF fehlt");
+                continue;
+            }
+            try {
+                mail.send(new app.logis.core.mail.MailSender.Message(r.emails(),
+                        copy.filter(c -> !r.emails().contains(c)).map(List::of).orElse(List.of()),
+                        "Nebenkostenabrechnung " + period, text(view.property(), r, period),
+                        List.of(new app.logis.core.mail.MailSender.Attachment(pdf.fileName(), "application/pdf",
+                                pdf.content()))));
+                store.markSent(stored.id(), clock.instant(), String.join(", ", r.emails()));
+            } catch (app.logis.core.mail.MailSender.MailSendException ex) {
+                problems.add(label + ": Versand fehlgeschlagen");
+            }
+        }
+        return new Sent(get(userId, id), problems);
+    }
+
+    private static String text(PropertyBasis property, TenancyResult r, String period) {
+        var amount = UtilityStatementPdf.money(r.result().abs());
+        var outcome = r.result().signum() > 0 ? "eine Nachzahlung von " + amount
+                : r.result().signum() < 0 ? "ein Guthaben von " + amount : "kein offener Betrag";
+        var greeting = r.tenants().isEmpty() ? "Guten Tag" : "Guten Tag " + String.join(", ", r.tenants());
+        var place = property.multiUnit() ? property.name() + " · " + r.unitName() : property.name();
+        return """
+                %s,
+
+                anbei erhalten Sie die Nebenkostenabrechnung %s für %s.
+                Das Ergebnis ist %s. Alle Einzelheiten stehen in der angehängten PDF-Datei.
+
+                Mit freundlichen Grüßen
+                %s
+                """.formatted(greeting, period, place, outcome,
+                property.landlord() == null ? "" : property.landlord());
     }
 
     private UtilityCalculation.Result calculate(Statement statement, PropertyBasis property) {

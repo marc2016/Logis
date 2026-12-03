@@ -35,7 +35,7 @@ class UtilityStatementStore {
 
     /** A frozen result; {@code shares}: cost id to the tenancy's share. */
     record Result(Long id, Long tenancyId, Long unitId, int days, BigDecimal share, BigDecimal advances,
-            BigDecimal result, Long documentId, Map<Long, BigDecimal> shares) {
+            BigDecimal result, Long documentId, Map<Long, BigDecimal> shares, java.time.Instant sentAt, String sentTo) {
     }
 
     private static final String COLUMNS = "id, property_id, period_from, period_to, state, settled_on, version";
@@ -128,13 +128,20 @@ class UtilityStatementStore {
             shares.computeIfAbsent(rs.getLong(1), k -> new LinkedHashMap<>()).put(rs.getLong(2), rs.getBigDecimal(3));
         }, statementId);
         var list = new ArrayList<Result>();
-        jdbc.query("SELECT id, tenancy_id, unit_id, days, share, advances, result, document_id "
+        jdbc.query("SELECT id, tenancy_id, unit_id, days, share, advances, result, document_id, sent_at, sent_to "
                 + "FROM longtermrental.utility_statement_results WHERE statement_id = ? ORDER BY id", rs -> {
+            var sentAt = rs.getTimestamp(9);
             list.add(new Result(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getInt(4), rs.getBigDecimal(5),
                     rs.getBigDecimal(6), rs.getBigDecimal(7), (Long) rs.getObject(8, Long.class),
-                    shares.getOrDefault(rs.getLong(1), Map.of())));
+                    shares.getOrDefault(rs.getLong(1), Map.of()), sentAt == null ? null : sentAt.toInstant(),
+                    rs.getString(10)));
         }, statementId);
         return list;
+    }
+
+    void markSent(Long resultId, java.time.Instant at, String to) {
+        jdbc.update("UPDATE longtermrental.utility_statement_results SET sent_at = ?, sent_to = ? WHERE id = ?",
+                java.sql.Timestamp.from(at), to.length() > 2000 ? to.substring(0, 2000) : to, resultId);
     }
 
     private static Statement statement(java.sql.ResultSet rs, int row) throws java.sql.SQLException {

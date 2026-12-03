@@ -50,7 +50,8 @@ class UtilityStatementController {
             LocalDate endDate, Integer occupants, int days, Map<String, String> shares,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal share,
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal advances,
-            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal result, Long documentId) {
+            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal result, Long documentId,
+            java.time.Instant sentAt, String sentTo, List<String> emails, List<String> withoutEmail) {
     }
 
     record StatementView(Long id, Long propertyId, String propertyName, boolean multiUnit, LocalDate periodFrom,
@@ -67,8 +68,11 @@ class UtilityStatementController {
                     v.results().stream().map(r -> {
                         var shares = new LinkedHashMap<String, String>();
                         r.shares().forEach((k, a) -> shares.put(String.valueOf(k), a.toPlainString()));
+                        // Addresses are contact data: only for editors (spec tenancies).
                         return new ResultView(r.tenancyId(), r.unitId(), r.unitName(), r.tenants(), r.start(), r.end(),
-                                r.occupants(), r.days(), shares, r.share(), r.advances(), r.result(), r.documentId());
+                                r.occupants(), r.days(), shares, r.share(), r.advances(), r.result(), r.documentId(),
+                                r.sentAt(), v.canEdit() ? r.sentTo() : null, v.canEdit() ? r.emails() : List.of(),
+                                v.canEdit() ? r.withoutEmail() : List.of());
                     }).toList(),
                     v.missing());
         }
@@ -108,6 +112,18 @@ class UtilityStatementController {
     @PostMapping("/{id}/settle")
     StatementView settle(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
         return StatementView.of(service.settle(me.userId(), id));
+    }
+
+    record SendRequest(List<Long> tenancyIds) {
+    }
+
+    record SentView(StatementView statement, List<String> problems) {
+    }
+
+    @PostMapping("/{id}/send")
+    SentView send(@PathVariable Long id, @RequestBody SendRequest request, @AuthenticationPrincipal LogisPrincipal me) {
+        var sent = service.send(me.userId(), id, request.tenancyIds());
+        return new SentView(StatementView.of(sent.view()), sent.problems());
     }
 
     @PostMapping("/{id}/cancel")
