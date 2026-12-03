@@ -11,11 +11,11 @@
 
 ## 3. End-to-end
 
-- [ ] 3.1 Extend `utility-statements.spec.ts`: after settling, „Alle senden“; the tenant's mail with the PDF arrives at the test mail server. Verify on desktop and phone.
+- [x] 3.1 Extend `utility-statements.spec.ts`: after settling, „Alle senden“; the tenant's mail with the PDF arrives at the test mail server. Verify on desktop and phone.
 
 ## 4. Verification
 
-- [ ] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests. All must be green.
+- [x] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests. All must be green.
 
 ## Workflow follow-up
 

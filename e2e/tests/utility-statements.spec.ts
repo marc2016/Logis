@@ -1,6 +1,7 @@
 import { owner } from '../support/data'
 import { expect, test } from '../support/fixtures'
 import { call, unique } from '../support/api'
+import { waitForMails } from '../support/mail'
 
 /** Two flats with living areas and tenancies, and the allocable costs of the previous year. All values are invented. */
 async function house(api: Parameters<typeof call>[0]) {
@@ -17,8 +18,9 @@ async function house(api: Parameters<typeof call>[0]) {
   const second = withSecond.units.find((u) => u.name === 'Whg. 2')!
   const rent = { coldRent: '650.00', utilitiesAdvance: '150.00', others: [] }
   const contact = { street: 'Musterweg 1', postalCode: '00000', city: 'Talstadt' }
+  const erikaEmail = `${unique('erika.')}@example.org`
   const erika = await call<{ id: number }>(api, 'POST', '/api/longtermrental/tenancies', {
-    unitId: property.units[0].id, startDate: '2020-01-01', endDate: null, occupants: 2, tenants: [{ name: 'Erika Musterfrau', ...contact }], rent,
+    unitId: property.units[0].id, startDate: '2020-01-01', endDate: null, occupants: 2, tenants: [{ name: 'Erika Musterfrau', email: erikaEmail, ...contact }], rent,
   })
   // Without occupants: the draft names it as missing.
   const max = await call<{ id: number }>(api, 'POST', '/api/longtermrental/tenancies', {
@@ -27,7 +29,7 @@ async function house(api: Parameters<typeof call>[0]) {
   const year = new Date().getFullYear() - 1
   await call(api, 'POST', `/api/properties/${property.id}/costs`, { date: `${year}-06-01`, amount: '1000.00', counterparty: 'Stadtkasse', allocation: 'AREA' })
   await call(api, 'POST', `/api/properties/${property.id}/costs`, { date: `${year}-09-01`, amount: '300.00', counterparty: 'Entsorgung Beispiel', allocation: 'OCCUPANTS' })
-  return { name, year, erika: erika.id, max: max.id }
+  return { name, year, erika: erika.id, max: max.id, erikaEmail }
 }
 
 test('a utility statement shares the costs, needs the missing occupants and goes to PDF and rent account', async ({ page, api }) => {
@@ -62,6 +64,16 @@ test('a utility statement shares the costs, needs the missing occupants and goes
   await page.getByRole('button', { name: 'Ja' }).click()
   await expect(page.getByText(/abgerechnet am/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'PDF für Erika Musterfrau' })).toBeVisible()
+
+  // „Alle senden“: Erika gets the PDF by mail; Max has no address (change utility-statement-mail).
+  await page.getByRole('button', { name: 'Alle senden' }).click()
+  await page.getByRole('button', { name: 'Ja' }).click()
+  await expect(page.getByRole('status', { name: 'Hinweise zum Versand' })).toContainText('Max Mustermann: keine E-Mail-Adresse')
+  await expect(results.getByRole('row', { name: /Erika Musterfrau/ })).toContainText(`gesendet am`)
+  const [mail] = await waitForMails(h.erikaEmail, 1)
+  expect(mail).toContain(`Subject: Nebenkostenabrechnung ${h.year}`)
+  expect(mail).toContain('application/pdf')
+  expect(mail).toContain('Guthaben')
 
   // The tenancy has the PDF and the credit in its rent account.
   await page.goto(`/dauervermietung/mietverhaeltnisse/${h.erika}`)
