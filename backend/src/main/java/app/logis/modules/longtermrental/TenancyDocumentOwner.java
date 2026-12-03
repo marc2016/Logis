@@ -31,4 +31,13 @@ class TenancyDocumentOwner implements DocumentOwnerType {
     public boolean canWrite(Long ownerId, Long userId) {
         return tenancies.canEdit(ownerId, userId);
     }
+
+    /** Spec tenancies, „Documents of a tenancy“; the last one is the default. */
+    static final java.util.List<String> CATEGORIES = java.util.List.of("CONTRACT", "HANDOVER", "CORRESPONDENCE",
+            "UTILITY_STATEMENT", "OTHER");
+
+    @Override
+    public java.util.List<String> categories() {
+        return CATEGORIES;
+    }
 }

@@ -192,7 +192,7 @@ class UtilityStatementService {
                     unitNames.get(r.unitId()), names, settled, calculation.costs(), unitNames, r));
             var documentId = documents.store(TenancyDocumentOwner.TYPE, r.tenancyId(),
                     "Nebenkostenabrechnung " + UtilityCalculation.periodLabel(statement.from(), statement.to())
-                            .replace(" – ", " bis ") + ".pdf", "application/pdf", pdf);
+                            .replace(" – ", " bis ") + ".pdf", "application/pdf", pdf, "UTILITY_STATEMENT");
             store.setDocument(resultId, documentId);
         }
         return get(userId, id);

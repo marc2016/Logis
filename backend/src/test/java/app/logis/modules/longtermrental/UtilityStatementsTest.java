@@ -146,6 +146,8 @@ class UtilityStatementsTest extends LongTermRentalTest {
                 .andExpect(jsonPath("$.results[0].documentId", notNullValue()));
         assertThat(jdbc.queryForList("SELECT file_name FROM core.documents WHERE owner_type = 'longtermrental.tenancy' "
                 + "AND owner_id = ?", String.class, erika)).containsExactly("Nebenkostenabrechnung 2027.pdf");
+        assertThat(jdbc.queryForList("SELECT category FROM core.documents WHERE owner_type = 'longtermrental.tenancy' "
+                + "AND owner_id = ?", String.class, erika)).containsExactly("UTILITY_STATEMENT");
 
         // A cost changed afterwards does not change the settled statement.
         putJson("/api/costs/" + taxId, Map.of("date", "2027-06-01", "amount", "2000.00",

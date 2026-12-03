@@ -40,16 +40,33 @@ class DocumentController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     DocumentService.Metadata upload(@RequestParam String ownerType, @RequestParam Long ownerId,
-            @RequestParam MultipartFile file, @AuthenticationPrincipal LogisPrincipal me) throws IOException {
-        return service.upload(me.userId(), ownerType, ownerId, file.getOriginalFilename(), file.getBytes());
+            @RequestParam MultipartFile file, @RequestParam(required = false) String category,
+            @AuthenticationPrincipal LogisPrincipal me) throws IOException {
+        return service.upload(me.userId(), ownerType, ownerId, file.getOriginalFilename(), file.getBytes(), category);
     }
 
+    record CategoryRequest(String category) {
+    }
+
+    @org.springframework.web.bind.annotation.PatchMapping("/{id}")
+    DocumentService.Metadata changeCategory(@PathVariable Long id,
+            @org.springframework.web.bind.annotation.RequestBody CategoryRequest body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        return service.changeCategory(me.userId(), id, body.category());
+    }
+
+    /** Images the browser shows itself (no HEIC); only these are sent inline for previews. */
+    private static final java.util.Set<String> INLINE = java.util.Set.of("image/jpeg", "image/png", "image/webp");
+
     @GetMapping("/{id}")
-    ResponseEntity<byte[]> download(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
+    ResponseEntity<byte[]> download(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean inline,
+            @AuthenticationPrincipal LogisPrincipal me) {
         var file = service.download(me.userId(), id);
+        var disposition = inline && INLINE.contains(file.contentType()) ? ContentDisposition.inline()
+                : ContentDisposition.attachment();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(file.contentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition
                         .filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(file.content());

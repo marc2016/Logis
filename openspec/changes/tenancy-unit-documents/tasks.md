@@ -2,8 +2,8 @@
 
 ## 1. Backend
 
-- [ ] 1.1 Category column, categories per owner type, upload and change of the category, server documents with category, inline images (design D1, D2). Verify with `DocumentCategoriesTest` and a migration test: existing documents unchanged, utility statement PDFs categorized.
-- [ ] 1.2 Unit documents (design D3). Verify with tests for each scenario of „Documents of a unit“ and deleting a property with documents.
+- [x] 1.1 Category column, categories per owner type, upload and change of the category, server documents with category, inline images (design D1, D2). Verify with `DocumentCategoriesTest` and a migration test: existing documents unchanged, utility statement PDFs categorized.
+- [x] 1.2 Unit documents (design D3). Verify with tests for each scenario of „Documents of a unit“ and deleting a property with documents.
 
 ## 2. Frontend
 

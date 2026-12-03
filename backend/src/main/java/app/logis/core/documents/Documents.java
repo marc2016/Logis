@@ -33,6 +33,12 @@ public class Documents {
      * already checked the rights on the owner.
      */
     public Long store(String ownerType, Long ownerId, String fileName, String contentType, byte[] content) {
+        return store(ownerType, ownerId, fileName, contentType, content, null);
+    }
+
+    /** As {@link #store(String, Long, String, String, byte[])} with a category key of the owner type. */
+    public Long store(String ownerType, Long ownerId, String fileName, String contentType, byte[] content,
+            String category) {
         if (!SERVER_TYPES.contains(contentType)) {
             throw new IllegalArgumentException("Unsupported server document type: " + contentType);
         }
@@ -40,10 +46,10 @@ public class Documents {
             throw new IllegalArgumentException("Server document empty or too large: " + content.length);
         }
         return jdbc.queryForObject("INSERT INTO core.documents "
-                        + "(owner_type, owner_id, file_name, content_type, size_bytes, content, created_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
+                        + "(owner_type, owner_id, file_name, content_type, size_bytes, content, created_at, category) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
                 ownerType, ownerId, DocumentService.fileName(fileName), contentType, content.length, content,
-                Timestamp.from(clock.instant()));
+                Timestamp.from(clock.instant()), category);
     }
 
     /** Deletes all documents of the owner; call it in the same transaction that deletes the owner. */

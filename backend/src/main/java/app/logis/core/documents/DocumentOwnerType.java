@@ -14,4 +14,12 @@ public interface DocumentOwnerType {
 
     /** Whether the user may add and delete documents. Only asked when {@link #canRead} is {@code true}. */
     boolean canWrite(Long ownerId, Long userId);
+
+    /**
+     * Allowed category keys in display order; the last one is the default (change tenancy-unit-documents). Empty:
+     * documents of this type have no category.
+     */
+    default java.util.List<String> categories() {
+        return java.util.List.of();
+    }
 }

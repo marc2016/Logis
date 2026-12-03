@@ -34,10 +34,12 @@ class PropertyService {
     private final PropertyCostRepository costs;
     private final List<UnitReferences> unitReferences;
     private final Clock clock;
+    private final app.logis.core.documents.Documents documents;
 
     PropertyService(PropertyRepository properties, UnitRepository units, SharingService sharing,
             LegalEntities legalEntities, TransactionAttributions attributions, PropertyCostRepository costs,
-            List<UnitReferences> unitReferences, Clock clock) {
+            List<UnitReferences> unitReferences, Clock clock, app.logis.core.documents.Documents documents) {
+        this.documents = documents;
         this.properties = properties;
         this.units = units;
         this.sharing = sharing;
@@ -142,6 +144,7 @@ class PropertyService {
                 throw ApiException.conflict(reason);
             }
         }
+        unitIds.forEach(id -> documents.deleteAll(UnitDocumentOwner.TYPE, id));
         unitIds.forEach(id -> sharing.deleteAll(Unit.SHARE_TYPE, id));
         sharing.deleteAll(Property.SHARE_TYPE, propertyId);
         units.deleteAllById(unitIds);
