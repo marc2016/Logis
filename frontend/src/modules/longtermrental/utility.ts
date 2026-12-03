@@ -33,6 +33,8 @@ export interface UtilityCost {
   unitId: number | null
   unitName: string | null
   ownerShare: string
+  meterKind: 'HEAT' | 'HOT_WATER' | 'COLD_WATER' | 'ELECTRICITY' | null
+  baseShare: number | null
 }
 
 export interface UtilityResult {
@@ -74,6 +76,8 @@ export interface UtilityStatement {
   costs: UtilityCost[]
   results: UtilityResult[]
   missing: string[]
+  /** Worth knowing, no reason not to settle (e.g. consumption split by days). */
+  hints: string[]
 }
 
 export const utilityKeys = {

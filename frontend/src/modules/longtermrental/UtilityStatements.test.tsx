@@ -42,14 +42,15 @@ function statement(overrides: Partial<UtilityStatement> = {}): UtilityStatement 
     settledOn: null,
     canEdit: true,
     costs: [
-      { costId: 1, date: '2027-06-01', label: 'Grundsteuer', amount: '1000.00', allocation: 'AREA', unitId: null, unitName: null, ownerShare: '0.00' },
-      { costId: 2, date: '2027-03-01', label: 'Heizöl', amount: '720.00', allocation: 'DIRECT', unitId: 82, unitName: 'Whg. 2', ownerShare: '0.00' },
+      { costId: 1, date: '2027-06-01', label: 'Grundsteuer', amount: '1000.00', allocation: 'AREA', unitId: null, unitName: null, ownerShare: '0.00', meterKind: null, baseShare: null },
+      { costId: 2, date: '2027-03-01', label: 'Heizöl', amount: '720.00', allocation: 'DIRECT', unitId: 82, unitName: 'Whg. 2', ownerShare: '0.00', meterKind: null, baseShare: null },
     ],
     results: [
       result(),
       result({ tenancyId: 601, unitId: 82, unitName: 'Whg. 2', tenants: ['Max Mustermann'], occupants: 1, shares: { '1': '400.00', '2': '720.00' }, share: '1120.00', advances: '900.00', result: '220.00' }),
     ],
     missing: [],
+    hints: [],
     ...overrides,
   }
 }
@@ -185,5 +186,25 @@ describe('Utility statements', () => {
     expect(row).toHaveTextContent('gesendet am 16.03.2028 an erika@example.org')
     await user.click(within(row).getByRole('button', { name: 'Erneut senden: Erika Musterfrau' }))
     await waitFor(() => expect(sent).toEqual({ tenancyIds: [600] }))
+  })
+
+  it('names the meter kind and base share of costs by consumption and shows hints', async () => {
+    mockApi({
+      ...base,
+      [`GET ${URL}/900`]: {
+        body: statement({
+          costs: [
+            { costId: 3, date: '2027-12-01', label: 'Warmwasser', amount: '1000.00', allocation: 'CONSUMPTION', unitId: null, unitName: null, ownerShare: '0.00', meterKind: 'HOT_WATER', baseShare: 30 },
+          ],
+          hints: ['Whg. 2: Verbrauch Warmwasser nach Tagen aufgeteilt'],
+        }),
+      },
+    })
+    renderApp('/dauervermietung/nebenkosten/900')
+    const costs = await screen.findByRole('table', { name: 'Kosten' })
+    expect(within(costs).getByRole('row', { name: /Warmwasser/ })).toHaveTextContent('nach Verbrauch Warmwasser (30 % nach Wohnfläche)')
+    expect(screen.getByRole('note', { name: 'Hinweise' })).toHaveTextContent('Whg. 2: Verbrauch Warmwasser nach Tagen aufgeteilt')
+    // Hints do not block settling.
+    expect(screen.getByRole('button', { name: 'Abrechnen' })).toBeEnabled()
   })
 })

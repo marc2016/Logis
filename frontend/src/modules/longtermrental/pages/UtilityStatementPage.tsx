@@ -13,6 +13,7 @@ import { ApiError, api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/core/ledger/transactions/format'
 import { allocationLabel } from '@/core/realestate/api'
+import { meterKindLabel } from '@/core/realestate/meters'
 import { tenancyPath } from '../paths'
 import {
   UTILITY_LIST,
@@ -26,6 +27,10 @@ import {
 } from '../utility'
 
 function keyLabel(cost: UtilityCost) {
+  if (cost.allocation === 'CONSUMPTION' && cost.meterKind) {
+    const base = cost.baseShare ? ` (${cost.baseShare} % nach Wohnfläche)` : ''
+    return `nach Verbrauch ${meterKindLabel[cost.meterKind]}${base}`
+  }
   return cost.allocation === 'DIRECT' ? `${allocationLabel.DIRECT} · ${cost.unitName ?? ''}` : allocationLabel[cost.allocation]
 }
 
@@ -172,6 +177,17 @@ export function UtilityStatementPage() {
             </Link>{' '}
             ergänzen, Personen im jeweiligen Mietverhältnis.
           </p>
+        </div>
+      )}
+
+      {statement.hints.length > 0 && (
+        <div role="note" aria-label="Hinweise" className="space-y-1 rounded-lg border p-4 text-sm">
+          <p className="font-medium">Hinweise</p>
+          <ul className="list-disc pl-5 text-muted-foreground">
+            {statement.hints.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ul>
         </div>
       )}
 

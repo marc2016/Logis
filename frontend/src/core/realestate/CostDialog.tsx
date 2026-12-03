@@ -18,7 +18,8 @@ import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { parseAmount, toInputValue } from '@/lib/money'
 import { todayIso } from '@/core/ledger/transactions/format'
-import { allocationLabel, allocationsFor, atLeast, COST_SOURCE, useInvalidateFinances, type Cost, type CostAllocation, type Property } from './api'
+import { allocationLabel, allocationsFor, atLeast, COST_SOURCE, defaultBaseShare, useInvalidateFinances, type Cost, type CostAllocation, type Property } from './api'
+import { meterKindLabel, type MeterKind } from './meters'
 
 const PROPERTY_LEVEL = 'property'
 
@@ -47,6 +48,8 @@ export function CostDialog({ property, cost: initial, onClose }: Props) {
   const [allocation, setAllocation] = useState<CostAllocation>(initial?.allocation ?? 'NONE')
   // A suggestion replaces the allocation only until the user picks one (design D2 of utility-cost-basis).
   const [allocationTouched, setAllocationTouched] = useState(initial !== null)
+  const [meterKind, setMeterKind] = useState<MeterKind>(initial?.meterKind ?? 'HOT_WATER')
+  const [baseShare, setBaseShare] = useState(String(initial?.baseShare ?? defaultBaseShare(initial?.meterKind ?? 'HOT_WATER')))
   const onUnit = target !== PROPERTY_LEVEL
   const allowed = allocationsFor(onUnit)
 
@@ -64,8 +67,14 @@ export function CostDialog({ property, cost: initial, onClose }: Props) {
 
   function suggest(category: number | null, unit: boolean) {
     if (allocationTouched || category === null) return
-    api<{ allocation: CostAllocation }>(`/api/properties/${property.id}/costs/allocation-suggestion?categoryId=${category}&onUnit=${unit}`)
-      .then((s) => setAllocation((current) => (allocationsFor(unit).includes(s.allocation) ? s.allocation : current)))
+    api<{ allocation: CostAllocation; meterKind: MeterKind | null; baseShare: number | null }>(
+      `/api/properties/${property.id}/costs/allocation-suggestion?categoryId=${category}&onUnit=${unit}`,
+    )
+      .then((s) => {
+        setAllocation((current) => (allocationsFor(unit).includes(s.allocation) ? s.allocation : current))
+        if (s.meterKind) setMeterKind(s.meterKind)
+        if (s.baseShare !== null) setBaseShare(String(s.baseShare))
+      })
       .catch(() => undefined)
   }
   const [pending, setPending] = useState<File[]>([])
@@ -84,6 +93,8 @@ export function CostDialog({ property, cost: initial, onClose }: Props) {
         note,
         allocation,
         version: cost?.version,
+        meterKind: allocation === 'CONSUMPTION' ? meterKind : null,
+        baseShare: allocation === 'CONSUMPTION' ? Number(baseShare || 0) : null,
       }
       const saved = isNew
         ? await api<Cost>(`/api/properties/${property.id}/costs`, { json: body })
@@ -197,6 +208,38 @@ export function CostDialog({ property, cost: initial, onClose }: Props) {
               {onUnit ? 'Umlagefähige Kosten einer Einheit trägt ihr Mieter ganz.' : 'Umlagefähige Kosten am Objekt werden nach dem Schlüssel auf die Mieter verteilt.'}
             </p>
           </div>
+          {allocation === 'CONSUMPTION' && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="cost-meter-kind">Zähler</Label>
+                <Select
+                  value={meterKind}
+                  onValueChange={(v) => {
+                    setMeterKind(v as MeterKind)
+                    setBaseShare(String(defaultBaseShare(v as MeterKind)))
+                  }}
+                >
+                  <SelectTrigger id="cost-meter-kind" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(meterKindLabel) as MeterKind[]).map((k) => (
+                      <SelectItem key={k} value={k}>
+                        {meterKindLabel[k]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cost-base-share">Grundanteil (%)</Label>
+                <Input id="cost-base-share" type="number" min={0} max={100} value={baseShare} onChange={(e) => setBaseShare(e.target.value)} />
+              </div>
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                Der Grundanteil wird nach Wohnfläche verteilt, der Rest nach den Zählerständen im Abrechnungszeitraum.
+              </p>
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="cost-counterparty">Empfänger</Label>
             <Input id="cost-counterparty" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} placeholder="z. B. Handwerker Meyer" />

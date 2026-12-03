@@ -118,10 +118,37 @@ describe('Allocation of costs', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'Einheit' }))
     await user.click(await screen.findByRole('option', { name: 'Ganzes Objekt' }))
     await user.click(allocation)
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['nicht umlagefähig', 'nach Wohnfläche', 'nach Personen', 'je Einheit gleich'])
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['nicht umlagefähig', 'nach Wohnfläche', 'nach Personen', 'je Einheit gleich', 'nach Verbrauch'])
     await user.click(screen.getByRole('option', { name: 'nach Wohnfläche' }))
     await user.type(within(dialog).getByLabelText('Betrag (€)'), '1000')
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(sent).toMatchObject({ unitId: null, categoryId: 6, allocation: 'AREA' }))
   })
+
+  it('records a cost by consumption with meter kind and base share', async () => {
+    let sent: Record<string, unknown> | undefined
+    mockApi({
+      ...base,
+      'GET /api/properties/8': { body: property() },
+      'GET /api/properties/8/finances': { body: finances },
+      'POST /api/properties/8/costs': (init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body))
+        return { status: 201, body: { id: 6 } }
+      },
+    })
+    renderApp('/immobilien/8')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Kosten' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Betrag (€)'), '1000')
+    await user.click(within(dialog).getByRole('combobox', { name: 'Umlage' }))
+    await user.click(await screen.findByRole('option', { name: 'nach Verbrauch' }))
+    await user.click(within(dialog).getByRole('combobox', { name: 'Zähler' }))
+    await user.click(await screen.findByRole('option', { name: 'Heizung' }))
+    expect(within(dialog).getByLabelText('Grundanteil (%)')).toHaveValue(30)
+    await user.clear(within(dialog).getByLabelText('Grundanteil (%)'))
+    await user.type(within(dialog).getByLabelText('Grundanteil (%)'), '40')
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(sent).toMatchObject({ allocation: 'CONSUMPTION', meterKind: 'HEAT', baseShare: 40, unitId: null }))
+  }, 20_000)
 })

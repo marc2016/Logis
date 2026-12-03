@@ -8,7 +8,7 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 Cost dialog fields, labels, hints on the statement page (design D4). Verify with `UtilityBasis.test.tsx` and `UtilityStatements.test.tsx`.
+- [x] 2.1 Cost dialog fields, labels, hints on the statement page (design D4). Verify with `UtilityBasis.test.tsx` and `UtilityStatements.test.tsx`.
 
 ## 3. End-to-end
 

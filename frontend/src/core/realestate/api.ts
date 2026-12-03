@@ -1,3 +1,4 @@
+import type { MeterKind } from './meters'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { LegalEntityKind, ShareRole } from '@/core/ledger/api'
@@ -126,10 +127,13 @@ export interface Cost {
   note: string | null
   allocation: CostAllocation
   version: number
+  /** Only „nach Verbrauch“: meter kind and base share in percent (change consumption-costs). */
+  meterKind: MeterKind | null
+  baseShare: number | null
 }
 
 /** How a cost is passed on to tenants (spec property-finances, „Allocation of costs“). */
-export type CostAllocation = 'NONE' | 'AREA' | 'OCCUPANTS' | 'UNITS' | 'DIRECT'
+export type CostAllocation = 'NONE' | 'AREA' | 'OCCUPANTS' | 'UNITS' | 'DIRECT' | 'CONSUMPTION'
 
 export const allocationLabel: Record<CostAllocation, string> = {
   NONE: 'nicht umlagefähig',
@@ -137,11 +141,17 @@ export const allocationLabel: Record<CostAllocation, string> = {
   OCCUPANTS: 'nach Personen',
   UNITS: 'je Einheit gleich',
   DIRECT: 'umlagefähig',
+  CONSUMPTION: 'nach Verbrauch',
+}
+
+/** Default base share by meter kind: 30 % for heating and hot water (HeizkostenV), else none. */
+export function defaultBaseShare(kind: MeterKind) {
+  return kind === 'HEAT' || kind === 'HOT_WATER' ? 30 : 0
 }
 
 /** Allocations a cost may have: keys on the property, „umlagefähig“ on a unit. */
 export function allocationsFor(onUnit: boolean): CostAllocation[] {
-  return onUnit ? ['NONE', 'DIRECT'] : ['NONE', 'AREA', 'OCCUPANTS', 'UNITS']
+  return onUnit ? ['NONE', 'DIRECT'] : ['NONE', 'AREA', 'OCCUPANTS', 'UNITS', 'CONSUMPTION']
 }
 
 export interface FinanceFilter {
