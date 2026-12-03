@@ -178,6 +178,10 @@ describe('Calendar by year', () => {
     expect(weekday).toHaveTextContent('Sa')
     expect(weekday.className).toMatch(/^hidden .*@min-\[46rem\]\/calendar:inline/)
     expect(today.className).toMatch(/bg-muted\/50/)
+    // Today is marked in red: frame and number (change calendar-today-red).
+    expect(today.className).toMatch(/ring-red-600/)
+    expect(today.querySelector('[data-today-number]')!.className).toMatch(/bg-red-600/)
+    expect(today.querySelector('[data-today-number]')).toHaveTextContent('28')
   })
 
   it('cuts off the label of a short bar but keeps its name and opening it', async () => {

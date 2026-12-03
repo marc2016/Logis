@@ -98,13 +98,16 @@ export function CalendarGrid({ months, year, currentMonth, today, bookings, onOp
                     className={cn(
                       'flex h-12 min-w-0 flex-col items-center gap-0.5 overflow-hidden border-b border-l pt-0.5 text-[8px] leading-none tracking-[-0.06em] whitespace-nowrap text-muted-foreground @min-[46rem]/calendar:items-start @min-[46rem]/calendar:px-0.5 @min-[46rem]/calendar:text-[10px] @min-[46rem]/calendar:tracking-normal',
                       weekday === null ? 'bg-muted' : (weekday === 0 || weekday === 6) && 'bg-muted/50',
-                      isToday && 'ring-1 ring-primary ring-inset',
+                      // Today in red (change calendar-today-red).
+                      isToday && 'ring-2 ring-red-600 ring-inset dark:ring-red-500',
                     )}
                     style={{ gridRow: row, gridColumn: i + 2 }}
                   >
                     {weekday !== null && (
                       <>
-                        <span className={cn(isToday && 'rounded-sm bg-primary px-0.5 font-semibold text-primary-foreground')}>{i + 1}</span>
+                        <span className={cn(isToday && 'rounded-sm bg-red-600 px-0.5 font-semibold text-white dark:bg-red-500')} data-today-number={isToday ? 'true' : undefined}>
+                          {i + 1}
+                        </span>
                         {/* Under the number, so that the columns keep their width (design D1 of calendar-today-weekdays). */}
                         {/* Narrow calendars show the weekday only by the weekend background (design D2 of calendar-fit-width). */}
                         <span className="hidden text-[9px] opacity-70 @min-[46rem]/calendar:inline" data-weekday>

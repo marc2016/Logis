@@ -7,7 +7,7 @@ Occupancy shows how vacation rental units are used over time: a calendar of stay
 ## Requirements
 
 ### Requirement: Occupancy calendar by year
-The system SHALL show the occupancy calendar for one vacation rental unit chosen by the user as a table with one row per month and one column per day of the month, with one bar per booking that is not cancelled. It SHALL show one calendar year at a time: the last month of the previous year, the twelve months of the year, and the first month of the following year. It SHALL start with the current year. The user SHALL be able to page to the previous and the next year and to return to the current year with „Heute“, and the shown year SHALL be kept in the address. The months of the neighbouring years MUST be visually set apart from the year, and the current month MUST be marked. The calendar MUST fit the width of the screen without scrolling sideways. Every day SHALL show its number; where the day columns are wide enough, it SHALL also show its weekday as a two-letter abbreviation („Mo“, „Di“, „Mi“, „Do“, „Fr“, „Sa“, „So“). Saturdays and Sundays MUST be set apart by their background. Today MUST be marked in its cell. Planned and settled bookings MUST be distinguishable. Only units with an effective role for the user MUST be offered.
+The system SHALL show the occupancy calendar for one vacation rental unit chosen by the user as a table with one row per month and one column per day of the month, with one bar per booking that is not cancelled. It SHALL show one calendar year at a time: the last month of the previous year, the twelve months of the year, and the first month of the following year. It SHALL start with the current year. The user SHALL be able to page to the previous and the next year and to return to the current year with „Heute“, and the shown year SHALL be kept in the address. The months of the neighbouring years MUST be visually set apart from the year, and the current month MUST be marked. The calendar MUST fit the width of the screen without scrolling sideways. Every day SHALL show its number; where the day columns are wide enough, it SHALL also show its weekday as a two-letter abbreviation („Mo“, „Di“, „Mi“, „Do“, „Fr“, „Sa“, „So“). Saturdays and Sundays MUST be set apart by their background. Today MUST be marked in its cell in red: a red frame and its number on a red background. Planned and settled bookings MUST be distinguishable. Only units with an effective role for the user MUST be offered.
 
 #### Scenario: November at the holiday home
 - **WHEN** Anna opens the calendar of the unit "Haus Waldeck" in November 2026
@@ -47,7 +47,7 @@ The system SHALL show the occupancy calendar for one vacation rental unit chosen
 
 #### Scenario: Today
 - **WHEN** Anna opens the calendar on 20 November 2026
-- **THEN** the cell of 20 November 2026 is marked as today, and no cell of another year shows that mark
+- **THEN** the cell of 20 November 2026 is marked in red as today, and no cell of another year shows that mark
 
 #### Scenario: Today on a phone
 - **WHEN** Anna opens the calendar on a phone on 28 November 2026
