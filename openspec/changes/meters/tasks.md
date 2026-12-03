@@ -2,8 +2,8 @@
 
 ## 1. Backend
 
-- [ ] 1.1 Migration for meters and readings (design D1). Verify with a migration test that existing data is untouched.
-- [ ] 1.2 Service, endpoints, reading photos and the public `Meters` API (design D2, D3). Verify with `MetersTest` for each scenario of „Meters“, „Readings“ and „Access to meters“, plus deleting the property.
+- [x] 1.1 Migration for meters and readings (design D1). Verify with a migration test that existing data is untouched.
+- [x] 1.2 Service, endpoints, reading photos and the public `Meters` API (design D2, D3). Verify with `MetersTest` for each scenario of „Meters“, „Readings“ and „Access to meters“, plus deleting the property.
 
 ## 2. Frontend
 

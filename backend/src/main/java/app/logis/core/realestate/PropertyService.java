@@ -35,11 +35,14 @@ class PropertyService {
     private final List<UnitReferences> unitReferences;
     private final Clock clock;
     private final app.logis.core.documents.Documents documents;
+    private final Meters meters;
 
     PropertyService(PropertyRepository properties, UnitRepository units, SharingService sharing,
             LegalEntities legalEntities, TransactionAttributions attributions, PropertyCostRepository costs,
-            List<UnitReferences> unitReferences, Clock clock, app.logis.core.documents.Documents documents) {
+            List<UnitReferences> unitReferences, Clock clock, app.logis.core.documents.Documents documents,
+            @org.springframework.context.annotation.Lazy Meters meters) {
         this.documents = documents;
+        this.meters = meters;
         this.properties = properties;
         this.units = units;
         this.sharing = sharing;
@@ -145,6 +148,8 @@ class PropertyService {
             }
         }
         unitIds.forEach(id -> documents.deleteAll(UnitDocumentOwner.TYPE, id));
+        // Meters and readings go with the property (foreign keys); their photos are documents.
+        meters.deletePhotos(propertyId);
         unitIds.forEach(id -> sharing.deleteAll(Unit.SHARE_TYPE, id));
         sharing.deleteAll(Property.SHARE_TYPE, propertyId);
         units.deleteAllById(unitIds);
