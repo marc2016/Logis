@@ -164,6 +164,33 @@ ${base64}
 `
 }
 
+/** An invoice mail of an invented service provider with the invoice as PDF (change service-invoices). */
+export function serviceInvoice(opts: { to: string; subject: string; pdf: Buffer; fileName: string }) {
+  const boundary = `invoice-${Date.now()}`
+  const base64 = opts.pdf.toString('base64').replace(/.{76}/g, '$&\n')
+  return `From: "Hausservice Beispiel" <rechnung@hausservice.example>
+To: ${opts.to}
+Subject: ${opts.subject}
+Date: ${new Date().toUTCString().replace('GMT', '+0000')}
+Message-ID: <${boundary}@hausservice.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="${boundary}"
+
+--${boundary}
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Guten Tag, anbei unsere Rechnung.
+--${boundary}
+Content-Type: application/pdf
+Content-Disposition: attachment; filename="${opts.fileName}"
+Content-Transfer-Encoding: base64
+
+${base64}
+--${boundary}--
+`
+}
+
 /** Sets up the user's mailbox on the test mail server; `address` is the mailbox user, the cut-off date defaults to today. */
 export async function connectMailbox(api: APIRequestContext, address: string, cutoffDate?: string) {
   const today = cutoffDate ?? new Date().toISOString().slice(0, 10)
