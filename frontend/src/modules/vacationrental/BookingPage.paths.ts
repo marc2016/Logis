@@ -25,5 +25,6 @@ export function backLabel(back: string) {
   if (back.startsWith('/ferienvermietung/abrechnungen/')) return 'Zurück zur Abrechnung'
   if (back.startsWith('/ferienvermietung/abrechnungen')) return 'Zurück zu Abrechnungen'
   if (/^\/ferienvermietung\/buchungen\/\d+/.test(back)) return 'Zurück zur Buchung'
+  if (back.startsWith('/ferienvermietung/rechnungen/')) return 'Zurück zur Rechnung'
   return 'Zurück zu Buchungen'
 }

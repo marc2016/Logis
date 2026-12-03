@@ -21,6 +21,7 @@ import { ReviewPanel } from '../ReviewPanel'
 import { ReviewBar } from '../ReviewBar'
 import { REVIEW_PARAM, listPath, nextAfter, previousBefore, queueParams, reviewPath, reviewStartPath, useReviewQueue } from '../reviewQueue'
 import { SourcePanel } from '../SourcePanel'
+import { BookingInvoiceCosts } from '../BookingInvoiceCosts'
 import type { ActiveField } from '../sources'
 import { backLabel, backTo, statementPath, type BackState } from '../BookingPage.paths'
 import { CANCELLATION_REPORTED, cancellationReported, mailKindLabel, statusLabel, unitLabel, useBooking, useInvalidateRental, type Booking } from '../api'
@@ -354,6 +355,7 @@ export function BookingPage() {
       ) : (
         <div className="max-w-2xl">{form}</div>
       )}
+      {booking.canEdit && <BookingInvoiceCosts bookingId={booking.id} />}
       <Dialog open={leaveTo !== null} onOpenChange={(open) => !open && setLeaveTo(null)}>
         <DialogContent>
           <DialogHeader>

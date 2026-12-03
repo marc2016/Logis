@@ -10,6 +10,7 @@ import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { unitLabel, useRentalUnits } from './api'
 import { bookingPath, statementPath } from './BookingPage.paths'
+import { INVOICE_LINK, invoicePath } from './invoices'
 
 /** Link type of mails that created or found a statement (spec booking-mails, „Statement mails“). */
 const STATEMENT_LINK = 'vacationrental.statement'
@@ -58,7 +59,11 @@ export function BookingMailActions({ item, onDone }: { item: MailInboxItem; onDo
       )}
       {item.linkId && (
         <div>
-          {item.linkType === STATEMENT_LINK ? (
+          {item.linkType === INVOICE_LINK ? (
+            <Button type="button" size="sm" onClick={() => navigate(invoicePath(item.linkId!), { state: { back: '/posteingang' } })}>
+              Zur Rechnung
+            </Button>
+          ) : item.linkType === STATEMENT_LINK ? (
             <Button type="button" size="sm" onClick={() => navigate(statementPath(item.linkId!), { state: { back: '/posteingang' } })}>
               Zur Abrechnung
             </Button>

@@ -281,6 +281,7 @@ export const mailKindLabel: Record<string, string> = {
   TICKET_RECEIPT: 'Eingangsbestätigung',
   EXTENSION: 'Verlängerung',
   STATEMENT: 'Abrechnung',
+  INVOICE: 'Rechnung',
 }
 
 // Kept equal to RESULT_LABELS in the backend's BookingMailHandler (checked by MailLabelsTest).
@@ -294,6 +295,7 @@ export const mailResultLabel: Record<string, string> = {
   PERIOD_TAKEN: 'Zeitraum belegt',
   DISCARDED: 'Verworfen',
   STATEMENT_CREATED: 'Abrechnung angelegt',
+  INVOICE_CREATED: 'Rechnung erfasst',
 }
 
 /** Display name of a unit: the property alone for single-unit properties. */

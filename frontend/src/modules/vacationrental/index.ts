@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { Navigate } from 'react-router'
-import { BarChart3Icon, CalendarDaysIcon, HandshakeIcon, HouseIcon, ListIcon, ReceiptTextIcon, TagsIcon } from 'lucide-react'
+import { BarChart3Icon, CalendarDaysIcon, FileTextIcon, HandshakeIcon, HouseIcon, ListIcon, ReceiptTextIcon, TagsIcon } from 'lucide-react'
 import type { LogisModule } from '@/app/types'
 import { mailKindLabel, mailResultLabel } from './api'
 import { BookingMailActions } from './BookingMailActions'
@@ -17,6 +17,7 @@ export const vacationRentalModule: LogisModule = {
     { label: 'Buchungen', path: 'buchungen', icon: ListIcon },
     { label: 'Kalender', path: 'kalender', icon: CalendarDaysIcon },
     { label: 'Abrechnungen', path: 'abrechnungen', icon: ReceiptTextIcon },
+    { label: 'Rechnungen', path: 'rechnungen', icon: FileTextIcon },
     { label: 'Auswertung', path: 'auswertung', icon: BarChart3Icon },
     { label: 'Vermittler', path: 'vermittler', icon: HandshakeIcon },
     { label: 'Labels', path: 'labels', icon: TagsIcon },
@@ -31,6 +32,8 @@ export const vacationRentalModule: LogisModule = {
     { path: 'kalender', lazy: async () => ({ Component: (await import('./pages/KalenderPage')).KalenderPage }) },
     { path: 'abrechnungen', lazy: async () => ({ Component: (await import('./pages/AbrechnungenPage')).AbrechnungenPage }) },
     { path: 'abrechnungen/:statementId', lazy: async () => ({ Component: (await import('./pages/StatementPage')).StatementPage }) },
+    { path: 'rechnungen', lazy: async () => ({ Component: (await import('./pages/RechnungenPage')).RechnungenPage }) },
+    { path: 'rechnungen/:invoiceId', lazy: async () => ({ Component: (await import('./pages/InvoicePage')).InvoicePage }) },
     { path: 'auswertung', lazy: async () => ({ Component: (await import('./pages/AuswertungPage')).AuswertungPage }) },
     { path: 'vermittler', lazy: async () => ({ Component: (await import('./pages/VermittlerPage')).VermittlerPage }) },
   ],
