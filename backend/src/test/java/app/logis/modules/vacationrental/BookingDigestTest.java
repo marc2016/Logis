@@ -151,8 +151,10 @@ class BookingDigestTest extends VacationRentalTest {
     @Test
     void downAtSixItIsSentAfterTheStartOnTheSameDayButAMissedDayIsNotMadeUpFor() throws Exception {
         var unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();
+        var other = unitIds(singleUnitProperty(anna, "Haus Seeblick")).getFirst();
         // Logis was down at 18:00 on the first day and comes back the next morning: that day stays missed.
-        booking(anna, unit, tomorrow.toString(), tomorrow.plusDays(1).toString());
+        // This stay neither arrives nor departs on the day of the later digest, so that digest has one entry.
+        booking(anna, other, tomorrow.toString(), tomorrow.plusDays(4).toString());
         moveTo(tomorrow, LocalTime.of(7, 30));
         signInAgain();
         digest.atStartup();

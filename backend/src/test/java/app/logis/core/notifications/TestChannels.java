@@ -69,11 +69,17 @@ public class TestChannels {
             return sent.stream().filter(s -> s.userId().equals(userId)).toList();
         }
 
-        /** Waits until the user got {@code count} notifications; for 0 waits a moment and expects none. */
+        /**
+         * Waits until the user got {@code count} notifications, then a moment longer, so that an extra one is caught
+         * every time rather than by chance; for 0 waits a moment and expects none.
+         */
         public List<Sent> await(Long userId, int count) throws InterruptedException {
             var deadline = System.currentTimeMillis() + (count == 0 ? 700 : 5000);
             while (System.currentTimeMillis() < deadline && (count == 0 || sentTo(userId).size() < count)) {
                 Thread.sleep(25);
+            }
+            if (count > 0) {
+                Thread.sleep(300);
             }
             var result = sentTo(userId);
             if (result.size() != count) {
