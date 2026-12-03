@@ -34,6 +34,13 @@ class PropertyCost {
     @Column(nullable = false, length = 16)
     private CostAllocation allocation = CostAllocation.NONE;
 
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "meter_kind", length = 16)
+    private Meters.Kind meterKind;
+
+    @Column(name = "base_share")
+    private Short baseShare;
+
     @Column(name = "cost_date", nullable = false)
     private LocalDate date;
 
@@ -94,6 +101,19 @@ class PropertyCost {
 
     String getNote() {
         return note;
+    }
+
+    Meters.Kind getMeterKind() {
+        return meterKind;
+    }
+
+    Integer getBaseShare() {
+        return baseShare == null ? null : baseShare.intValue();
+    }
+
+    void setConsumption(Meters.Kind kind, Integer share) {
+        this.meterKind = kind;
+        this.baseShare = share == null ? null : share.shortValue();
     }
 
     CostAllocation getAllocation() {

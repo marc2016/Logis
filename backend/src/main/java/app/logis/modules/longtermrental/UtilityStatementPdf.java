@@ -101,6 +101,17 @@ final class UtilityStatementPdf {
             }
             line();
             y -= 16;
+            // How costs „nach Verbrauch“ are split (change consumption-costs).
+            for (var line : d.costs()) {
+                var c = line.cost();
+                if (c.allocation() == app.logis.core.realestate.CostAllocation.CONSUMPTION && c.baseShare() != null
+                        && c.baseShare() > 0) {
+                    text(regular, 9, MARGIN, fit(c.label() + ": " + c.baseShare() + " % nach Wohnfläche, "
+                            + (100 - c.baseShare()) + " % nach Verbrauch", WIDTH - 2 * MARGIN));
+                    y -= 12;
+                }
+            }
+            y -= 4;
             total("Ihr Anteil an den Kosten", money(d.result().share()), false);
             total("Ihre Vorauszahlungen", "– " + money(d.result().advances()), false);
             var result = d.result().result();
@@ -126,6 +137,7 @@ final class UtilityStatementPdf {
             case UNITS -> "je Einheit gleich";
             case DIRECT -> "Einheit " + unitNames.getOrDefault(cost.unitId(), "");
             case NONE -> "nicht umlagefähig";
+            case CONSUMPTION -> "Verbrauch " + ConsumptionReader.KIND_LABEL.get(cost.meterKind());
         };
     }
 

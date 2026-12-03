@@ -46,7 +46,7 @@ class UtilityStatementService {
 
     /** A cost line as shown: live in a draft, frozen once settled. */
     record Line(Long costId, LocalDate date, String label, BigDecimal amount, CostAllocation allocation, Long unitId,
-            String unitName, BigDecimal ownerShare) {
+            String unitName, BigDecimal ownerShare, app.logis.core.realestate.Meters.Kind meterKind, Integer baseShare) {
     }
 
     record TenancyResult(Long tenancyId, Long unitId, String unitName, List<String> tenants, LocalDate start,
@@ -61,7 +61,7 @@ class UtilityStatementService {
 
     /** {@code results}: only those of tenancies the user may see. */
     record View(Statement statement, PropertyBasis property, List<Line> costs, List<TenancyResult> results,
-            List<String> missing) {
+            List<String> missing, List<String> hints) {
 
         boolean canEdit() {
             return property.canEdit();
@@ -82,10 +82,12 @@ class UtilityStatementService {
     private final Clock clock;
     private final app.logis.core.mail.MailSender mail;
     private final app.logis.core.users.UserContacts contacts;
+    private final app.logis.core.realestate.Meters meters;
 
     UtilityStatementService(UtilityStatementStore store, TenancyStore tenancies, AllocableCosts allocable,
             UnitAccess units, Documents documents, Clock clock, app.logis.core.mail.MailSender mail,
-            app.logis.core.users.UserContacts contacts) {
+            app.logis.core.users.UserContacts contacts, app.logis.core.realestate.Meters meters) {
+        this.meters = meters;
         this.mail = mail;
         this.contacts = contacts;
         this.store = store;
@@ -243,9 +245,10 @@ class UtilityStatementService {
         List<Line> lines;
         List<TenancyResult> results;
         List<String> missing;
+        List<String> hints;
         if (statement.state() == State.SETTLED) {
             lines = store.costs(statement.id()).stream().map(c -> new Line(c.costId(), c.date(), c.label(), c.amount(),
-                    c.allocation(), c.unitId(), c.unitId() == null ? null : unitNames.get(c.unitId()), c.ownerShare()))
+                    c.allocation(), c.unitId(), c.unitId() == null ? null : unitNames.get(c.unitId()), c.ownerShare(), c.meterKind(), c.baseShare()))
                     .toList();
             var frozen = store.results(statement.id()).stream().filter(r -> visibleUnits.contains(r.unitId())).toList();
             var rows = tenancyRows(frozen.stream().map(UtilityStatementStore.Result::tenancyId).toList(),
@@ -253,12 +256,14 @@ class UtilityStatementService {
             results = frozen.stream().map(r -> result(rows.get(r.tenancyId()), unitNames, r.days(), r.shares(),
                     r.share(), r.advances(), r.result(), r.documentId(), r.sentAt(), r.sentTo())).toList();
             missing = List.of();
+            hints = List.of();
         } else {
             var calculation = calculate(statement, property);
             lines = calculation.costs().stream().map(l -> {
                 var c = l.cost();
                 return new Line(c.id(), c.date(), c.label(), c.amount(), c.allocation(), c.unitId(),
-                        c.unitId() == null ? null : unitNames.get(c.unitId()), l.ownerShare());
+                        c.unitId() == null ? null : unitNames.get(c.unitId()), l.ownerShare(), c.meterKind(),
+                        c.baseShare());
             }).toList();
             var visible = calculation.results().stream().filter(r -> visibleUnits.contains(r.unitId())).toList();
             var rows = tenancyRows(visible.stream().map(UtilityCalculation.TenancyResult::tenancyId).toList(),
@@ -266,8 +271,9 @@ class UtilityStatementService {
             results = visible.stream().map(r -> result(rows.get(r.tenancyId()), unitNames, r.days(), r.shares(),
                     r.share(), r.advances(), r.result(), null, null, null)).toList();
             missing = calculation.missing();
+            hints = calculation.hints();
         }
-        return new View(statement, property, lines, results, missing);
+        return new View(statement, property, lines, results, missing, hints);
     }
 
     /** {@code emails}: addresses of the tenants; {@code withoutEmail}: names of tenants without one. */
@@ -392,9 +398,29 @@ class UtilityStatementService {
         }).toList();
         var costs = allocable.of(property.id(), statement.from(), statement.to()).stream()
                 .map(c -> new UtilityCalculation.Cost(c.id(), c.date(), c.label(), c.amount(), c.allocation(),
-                        c.unitId()))
+                        c.unitId(), c.meterKind(), c.baseShare()))
                 .toList();
-        return UtilityCalculation.compute(statement.from(), statement.to(), calcUnits, calcTenancies, costs);
+        // Consumption per meter kind of the costs „nach Verbrauch“ (change consumption-costs).
+        var kinds = costs.stream().filter(c -> c.allocation() == CostAllocation.CONSUMPTION)
+                .map(UtilityCalculation.Cost::meterKind).distinct().toList();
+        var consumption = new java.util.LinkedHashMap<app.logis.core.realestate.Meters.Kind,
+                ConsumptionReader.Consumption>();
+        var missing = new java.util.ArrayList<String>();
+        var hints = new java.util.ArrayList<String>();
+        if (!kinds.isEmpty()) {
+            var meterList = meters.ofProperty(property.id());
+            for (var kind : kinds) {
+                var reading = ConsumptionReader.read(kind, statement.from(), statement.to(), meterList, calcUnits,
+                        calcTenancies);
+                consumption.put(kind, reading.consumption());
+                missing.addAll(reading.missing());
+                hints.addAll(reading.hints());
+            }
+        }
+        var result = UtilityCalculation.compute(statement.from(), statement.to(), calcUnits, calcTenancies, costs,
+                consumption);
+        missing.addAll(0, result.missing());
+        return new UtilityCalculation.Result(result.costs(), result.results(), missing, hints);
     }
 
     private Map<Long, ShareRole> visibleProperties(Long userId) {

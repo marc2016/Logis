@@ -2,9 +2,9 @@
 
 ## 1. Backend
 
-- [ ] 1.1 Migration and cost fields with validation and suggestion (design D1). Verify with `PropertyCostsTest` for „Heating by consumption“ and a migration test.
-- [ ] 1.2 `ConsumptionReader` and `UtilityCalculation` with consumption keys, missing data and hints (design D2, D3). Verify with unit tests for each scenario of „Costs by consumption“.
-- [ ] 1.3 Service, frozen lines and PDF (design D3, D4). Verify with `UtilityStatementsTest` cases: draft with consumption, settle freezes, PDF names the key.
+- [x] 1.1 Migration and cost fields with validation and suggestion (design D1). Verify with `PropertyCostsTest` for „Heating by consumption“ and a migration test.
+- [x] 1.2 `ConsumptionReader` and `UtilityCalculation` with consumption keys, missing data and hints (design D2, D3). Verify with unit tests for each scenario of „Costs by consumption“.
+- [x] 1.3 Service, frozen lines and PDF (design D3, D4). Verify with `UtilityStatementsTest` cases: draft with consumption, settle freezes, PDF names the key.
 
 ## 2. Frontend
 

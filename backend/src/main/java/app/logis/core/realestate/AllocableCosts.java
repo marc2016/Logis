@@ -26,7 +26,7 @@ public class AllocableCosts {
 
     /** An allocable cost; {@code unitId} only for costs of a unit („umlagefähig“). */
     public record Cost(Long id, LocalDate date, BigDecimal amount, String label, CostAllocation allocation,
-            Long unitId) {
+            Long unitId, Meters.Kind meterKind, Integer baseShare) {
     }
 
     public record UnitBasis(Long id, String name, UnitUsage usage, BigDecimal livingArea, boolean archived) {
@@ -96,7 +96,8 @@ public class AllocableCosts {
         return list.stream().map(c -> {
             var category = c.getCategoryId() == null ? null : names.get(c.getCategoryId());
             var label = category != null ? category : c.getCounterparty() != null ? c.getCounterparty() : "Kosten";
-            return new Cost(c.getId(), c.getDate(), c.getAmount(), label, c.getAllocation(), c.getUnitId());
+            return new Cost(c.getId(), c.getDate(), c.getAmount(), label, c.getAllocation(), c.getUnitId(),
+                    c.getMeterKind(), c.getBaseShare());
         }).toList();
     }
 }

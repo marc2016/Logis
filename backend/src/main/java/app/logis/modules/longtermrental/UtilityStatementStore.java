@@ -30,7 +30,7 @@ class UtilityStatementStore {
 
     /** A frozen cost line. */
     record CostLine(Long id, Long costId, LocalDate date, String label, BigDecimal amount, CostAllocation allocation,
-            Long unitId, BigDecimal ownerShare) {
+            Long unitId, BigDecimal ownerShare, app.logis.core.realestate.Meters.Kind meterKind, Integer baseShare) {
     }
 
     /** A frozen result; {@code shares}: cost id to the tenancy's share. */
@@ -90,10 +90,11 @@ class UtilityStatementStore {
     Long insertCost(Long statementId, int position, UtilityCalculation.CostLine line) {
         var c = line.cost();
         return jdbc.queryForObject("INSERT INTO longtermrental.utility_statement_costs (statement_id, position, cost_id, "
-                        + "cost_date, label, amount, allocation, unit_id, owner_share) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
-                        + "RETURNING id", Long.class, statementId, position, c.id(), Date.valueOf(c.date()),
-                c.label().length() > 200 ? c.label().substring(0, 200) : c.label(), c.amount(), c.allocation().name(),
-                c.unitId(), line.ownerShare());
+                        + "cost_date, label, amount, allocation, unit_id, owner_share, meter_kind, base_share) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id", Long.class, statementId, position,
+                c.id(), Date.valueOf(c.date()), c.label().length() > 200 ? c.label().substring(0, 200) : c.label(),
+                c.amount(), c.allocation().name(), c.unitId(), line.ownerShare(),
+                c.meterKind() == null ? null : c.meterKind().name(), c.baseShare());
     }
 
     Long insertResult(Long statementId, UtilityCalculation.TenancyResult r) {
@@ -113,11 +114,13 @@ class UtilityStatementStore {
     }
 
     List<CostLine> costs(Long statementId) {
-        return jdbc.query("SELECT id, cost_id, cost_date, label, amount, allocation, unit_id, owner_share "
-                        + "FROM longtermrental.utility_statement_costs WHERE statement_id = ? ORDER BY position",
+        return jdbc.query("SELECT id, cost_id, cost_date, label, amount, allocation, unit_id, owner_share, meter_kind, "
+                        + "base_share FROM longtermrental.utility_statement_costs WHERE statement_id = ? ORDER BY position",
                 (rs, i) -> new CostLine(rs.getLong(1), rs.getLong(2), rs.getDate(3).toLocalDate(), rs.getString(4),
                         rs.getBigDecimal(5), CostAllocation.valueOf(rs.getString(6)),
-                        (Long) rs.getObject(7, Long.class), rs.getBigDecimal(8)), statementId);
+                        (Long) rs.getObject(7, Long.class), rs.getBigDecimal(8),
+                        rs.getString(9) == null ? null : app.logis.core.realestate.Meters.Kind.valueOf(rs.getString(9)),
+                        (Integer) rs.getObject(10, Integer.class)), statementId);
     }
 
     List<Result> results(Long statementId) {

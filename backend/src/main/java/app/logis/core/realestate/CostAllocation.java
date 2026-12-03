@@ -14,7 +14,9 @@ public enum CostAllocation {
     /** „je Einheit gleich“ */
     UNITS,
     /** „umlagefähig“, charged to the unit's tenancy in full */
-    DIRECT;
+    DIRECT,
+    /** „nach Verbrauch“ with a meter kind and a base share by living area (change consumption-costs) */
+    CONSUMPTION;
 
     boolean fitsUnitCost() {
         return this == NONE || this == DIRECT;

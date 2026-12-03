@@ -42,7 +42,8 @@ class UtilityStatementController {
 
     record CostView(Long costId, LocalDate date, String label, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount,
             CostAllocation allocation, Long unitId, String unitName,
-            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal ownerShare) {
+            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal ownerShare,
+            app.logis.core.realestate.Meters.Kind meterKind, Integer baseShare) {
     }
 
     /** {@code shares}: cost id (as string key) to the share; {@code result} positive is an additional payment. */
@@ -56,7 +57,7 @@ class UtilityStatementController {
 
     record StatementView(Long id, Long propertyId, String propertyName, boolean multiUnit, LocalDate periodFrom,
             LocalDate periodTo, String periodLabel, String state, LocalDate settledOn, boolean canEdit,
-            List<CostView> costs, List<ResultView> results, List<String> missing) {
+            List<CostView> costs, List<ResultView> results, List<String> missing, List<String> hints) {
 
         static StatementView of(UtilityStatementService.View v) {
             var s = v.statement();
@@ -64,7 +65,8 @@ class UtilityStatementController {
             return new StatementView(s.id(), p.id(), p.name(), p.multiUnit(), s.from(), s.to(),
                     UtilityCalculation.periodLabel(s.from(), s.to()), s.state().name(), s.settledOn(), v.canEdit(),
                     v.costs().stream().map(c -> new CostView(c.costId(), c.date(), c.label(), c.amount(),
-                            c.allocation(), c.unitId(), c.unitName(), c.ownerShare())).toList(),
+                            c.allocation(), c.unitId(), c.unitName(), c.ownerShare(), c.meterKind(), c.baseShare()))
+                            .toList(),
                     v.results().stream().map(r -> {
                         var shares = new LinkedHashMap<String, String>();
                         r.shares().forEach((k, a) -> shares.put(String.valueOf(k), a.toPlainString()));
@@ -74,7 +76,7 @@ class UtilityStatementController {
                                 r.sentAt(), v.canEdit() ? r.sentTo() : null, v.canEdit() ? r.emails() : List.of(),
                                 v.canEdit() ? r.withoutEmail() : List.of());
                     }).toList(),
-                    v.missing());
+                    v.missing(), v.hints());
         }
     }
 

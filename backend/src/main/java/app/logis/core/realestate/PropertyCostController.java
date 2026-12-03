@@ -29,22 +29,25 @@ class PropertyCostController {
     }
 
     record CostRequest(Long unitId, LocalDate date, BigDecimal amount, Long categoryId, String counterparty,
-            String note, CostAllocation allocation, Long version) {
+            String note, CostAllocation allocation, Long version, Meters.Kind meterKind, Integer baseShare) {
 
         PropertyCostService.CostInput input() {
-            return new PropertyCostService.CostInput(unitId, date, amount, categoryId, counterparty, note, allocation);
+            return new PropertyCostService.CostInput(unitId, date, amount, categoryId, counterparty, note, allocation,
+                    meterKind, baseShare);
         }
     }
 
-    record SuggestionView(CostAllocation allocation) {
+    record SuggestionView(CostAllocation allocation, Meters.Kind meterKind, Integer baseShare) {
     }
 
     record CostView(Long id, Long propertyId, Long unitId, LocalDate date, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount,
-            Long categoryId, String counterparty, String note, CostAllocation allocation, long version) {
+            Long categoryId, String counterparty, String note, CostAllocation allocation, long version,
+            Meters.Kind meterKind, Integer baseShare) {
 
         static CostView of(PropertyCost c) {
             return new CostView(c.getId(), c.getPropertyId(), c.getUnitId(), c.getDate(), c.getAmount(),
-                    c.getCategoryId(), c.getCounterparty(), c.getNote(), c.getAllocation(), c.getVersion());
+                    c.getCategoryId(), c.getCounterparty(), c.getNote(), c.getAllocation(), c.getVersion(),
+                    c.getMeterKind(), c.getBaseShare());
         }
     }
 
@@ -53,7 +56,8 @@ class PropertyCostController {
             @org.springframework.web.bind.annotation.RequestParam(required = false) Long categoryId,
             @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean onUnit,
             @AuthenticationPrincipal LogisPrincipal me) {
-        return new SuggestionView(service.suggestion(me.userId(), propertyId, categoryId, onUnit));
+        var s = service.suggestion(me.userId(), propertyId, categoryId, onUnit);
+        return new SuggestionView(s.allocation(), s.meterKind(), s.baseShare());
     }
 
     @PostMapping("/properties/{propertyId}/costs")

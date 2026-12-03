@@ -39,21 +39,34 @@ class PropertyCostService {
         this.clock = clock;
     }
 
-    /** {@code allocation} null means „nicht umlagefähig“. */
+    /** {@code allocation} null means „nicht umlagefähig“; kind and base share only „nach Verbrauch“. */
     record CostInput(Long unitId, LocalDate date, BigDecimal amount, Long categoryId, String counterparty,
-            String note, CostAllocation allocation) {
+            String note, CostAllocation allocation, Meters.Kind meterKind, Integer baseShare) {
+
+        CostInput(Long unitId, LocalDate date, BigDecimal amount, Long categoryId, String counterparty, String note,
+                CostAllocation allocation) {
+            this(unitId, date, amount, categoryId, counterparty, note, allocation, null, null);
+        }
     }
+
+    /** The suggested allocation with kind and base share for „nach Verbrauch“. */
+    record Suggestion(CostAllocation allocation, Meters.Kind meterKind, Integer baseShare) {
+    }
+
+    static final String BASE_SHARE_HEAT = "Bei Heizung und Warmwasser liegt der Grundanteil zwischen 30 und 50 %.";
 
     /** The allocation of the latest cost with the category on the property and the same kind of target (design D2). */
     @Transactional(readOnly = true)
-    CostAllocation suggestion(Long userId, Long propertyId, Long categoryId, boolean onUnit) {
+    Suggestion suggestion(Long userId, Long propertyId, Long categoryId, boolean onUnit) {
         access.require(propertyId, userId);
+        var none = new Suggestion(CostAllocation.NONE, null, null);
         if (categoryId == null) {
-            return CostAllocation.NONE;
+            return none;
         }
         return costs.findLatestWithCategory(propertyId, categoryId).stream()
                 .filter(c -> (c.getUnitId() != null) == onUnit)
-                .map(PropertyCost::getAllocation).findFirst().orElse(CostAllocation.NONE);
+                .map(c -> new Suggestion(c.getAllocation(), c.getMeterKind(), c.getBaseShare())).findFirst()
+                .orElse(none);
     }
 
     PropertyCost create(Long userId, Long propertyId, CostInput input) {
@@ -138,6 +151,22 @@ class PropertyCostService {
             throw ApiException.badRequest("Kosten einer Einheit sind umlagefähig oder nicht umlagefähig.");
         }
         cost.setAllocation(allocation);
+        if (allocation == CostAllocation.CONSUMPTION) {
+            if (input.meterKind() == null) {
+                throw ApiException.badRequest("Bitte die Zählerart wählen.");
+            }
+            var heat = input.meterKind() == Meters.Kind.HEAT || input.meterKind() == Meters.Kind.HOT_WATER;
+            var share = input.baseShare() == null ? (heat ? 30 : 0) : input.baseShare();
+            if (heat && (share < 30 || share > 50)) {
+                throw ApiException.badRequest(BASE_SHARE_HEAT);
+            }
+            if (share < 0 || share > 100) {
+                throw ApiException.badRequest("Der Grundanteil liegt zwischen 0 und 100 %.");
+            }
+            cost.setConsumption(input.meterKind(), share);
+        } else {
+            cost.setConsumption(null, null);
+        }
         cost.apply(unitId, input.date(), requireAmount(input.amount()), categoryId,
                 optional(input.counterparty(), 128, "Der Empfänger darf höchstens 128 Zeichen lang sein."),
                 optional(input.note(), 2000, "Die Notiz darf höchstens 2000 Zeichen lang sein."));

@@ -32,7 +32,13 @@ final class UtilityCalculation {
             String label) {
     }
 
-    record Cost(Long id, LocalDate date, String label, BigDecimal amount, CostAllocation allocation, Long unitId) {
+    /** {@code meterKind} and {@code baseShare} only for „nach Verbrauch“ (change consumption-costs). */
+    record Cost(Long id, LocalDate date, String label, BigDecimal amount, CostAllocation allocation, Long unitId,
+            app.logis.core.realestate.Meters.Kind meterKind, Integer baseShare) {
+
+        Cost(Long id, LocalDate date, String label, BigDecimal amount, CostAllocation allocation, Long unitId) {
+            this(id, date, label, amount, allocation, unitId, null, null);
+        }
     }
 
     record CostLine(Cost cost, BigDecimal ownerShare) {
@@ -43,13 +49,24 @@ final class UtilityCalculation {
             BigDecimal advances, BigDecimal result) {
     }
 
-    record Result(List<CostLine> costs, List<TenancyResult> results, List<String> missing) {
+    /** {@code hints}: worth knowing, but no reason not to settle. */
+    record Result(List<CostLine> costs, List<TenancyResult> results, List<String> missing, List<String> hints) {
+
+        Result(List<CostLine> costs, List<TenancyResult> results, List<String> missing) {
+            this(costs, results, missing, List.of());
+        }
     }
 
     private UtilityCalculation() {
     }
 
     static Result compute(LocalDate from, LocalDate to, List<Unit> units, List<Tenancy> tenancies, List<Cost> costs) {
+        return compute(from, to, units, tenancies, costs, Map.of());
+    }
+
+    /** {@code consumption}: per meter kind, from {@link ConsumptionReader}. */
+    static Result compute(LocalDate from, LocalDate to, List<Unit> units, List<Tenancy> tenancies, List<Cost> costs,
+            Map<app.logis.core.realestate.Meters.Kind, ConsumptionReader.Consumption> consumption) {
         var periodDays = days(from, to, from, to);
         var longTerm = units.stream().filter(Unit::longTerm).map(Unit::id).toList();
         var relevant = tenancies.stream().filter(t -> longTerm.contains(t.unitId()))
@@ -59,7 +76,8 @@ final class UtilityCalculation {
         relevant.forEach(t -> tenancyDays.put(t.id(), days(from, to, t.start(), t.end())));
 
         var missing = new ArrayList<String>();
-        if (costs.stream().anyMatch(c -> c.allocation() == CostAllocation.AREA)) {
+        if (costs.stream().anyMatch(c -> c.allocation() == CostAllocation.AREA
+                || c.allocation() == CostAllocation.CONSUMPTION && c.baseShare() != null && c.baseShare() > 0)) {
             units.stream().filter(u -> u.area() == null).forEach(u -> missing.add(u.name() + ": Wohnfläche fehlt"));
         }
         if (costs.stream().anyMatch(c -> c.allocation() == CostAllocation.OCCUPANTS)) {
@@ -71,6 +89,11 @@ final class UtilityCalculation {
         relevant.forEach(t -> shares.put(t.id(), new LinkedHashMap<>()));
         var lines = new ArrayList<CostLine>();
         for (var cost : costs) {
+            if (cost.allocation() == CostAllocation.CONSUMPTION) {
+                lines.add(byConsumption(cost, units, relevant, tenancyDays, periodDays, shares,
+                        consumption.getOrDefault(cost.meterKind(), ConsumptionReader.Consumption.NONE)));
+                continue;
+            }
             // Weight of each tenancy and the total weight including vacant days and units not let long-term.
             var weights = new LinkedHashMap<Long, BigDecimal>();
             BigDecimal total;
@@ -125,6 +148,34 @@ final class UtilityCalculation {
                     share.subtract(advances));
         }).toList();
         return new Result(lines, results, missing);
+    }
+
+    /**
+     * „nach Verbrauch“: the base share by living area like „nach Wohnfläche“, the rest by consumption over all units
+     * with a value; the owner's share is the remainder.
+     */
+    private static CostLine byConsumption(Cost cost, List<Unit> units, List<Tenancy> relevant,
+            Map<Long, Long> tenancyDays, long periodDays, Map<Long, Map<Long, BigDecimal>> shares,
+            ConsumptionReader.Consumption consumption) {
+        var amount = cost.amount().setScale(2, RoundingMode.HALF_UP);
+        var base = amount.multiply(BigDecimal.valueOf(cost.baseShare() == null ? 0 : cost.baseShare()))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        var rest = amount.subtract(base);
+        var areaTotal = units.stream().map(u -> area(u).multiply(BigDecimal.valueOf(periodDays)))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var usage = consumption.total();
+        var distributed = ZERO;
+        for (var t : relevant) {
+            var areaWeight = area(unit(units, t.unitId())).multiply(BigDecimal.valueOf(tenancyDays.get(t.id())));
+            var basePart = areaTotal.signum() == 0 ? ZERO
+                    : base.multiply(areaWeight).divide(areaTotal, 2, RoundingMode.HALF_UP);
+            var used = consumption.tenancies().getOrDefault(t.id(), BigDecimal.ZERO);
+            var usePart = usage.signum() == 0 ? ZERO : rest.multiply(used).divide(usage, 2, RoundingMode.HALF_UP);
+            var share = basePart.add(usePart);
+            shares.get(t.id()).put(cost.id(), share);
+            distributed = distributed.add(share);
+        }
+        return new CostLine(cost, amount.subtract(distributed));
     }
 
     /**

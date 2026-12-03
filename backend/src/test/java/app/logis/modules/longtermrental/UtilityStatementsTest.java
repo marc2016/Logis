@@ -227,4 +227,64 @@ class UtilityStatementsTest extends LongTermRentalTest {
         getWith(STATEMENTS, bert.session()).andExpect(jsonPath("$", hasSize(0)));
         getWith(STATEMENTS + "/properties", anna.session()).andExpect(jsonPath("$", hasSize(1)));
     }
+
+    @Test
+    void hotWaterByConsumptionInDraftSettlementAndPdf() throws Exception {
+        var body = new HashMap<String, Object>(Map.of("date", "2027-12-01", "amount", "1000.00", "counterparty",
+                "Warmwasser Beispiel", "allocation", "CONSUMPTION", "meterKind", "HOT_WATER", "baseShare", 30));
+        var water = id(postJson("/api/properties/" + house[0] + "/costs", body, anna.session())
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.baseShare").value(30)));
+        var meters = "/api/properties/" + house[0] + "/meters";
+        var w1 = id(postJson(meters, Map.of("unitId", house[1], "kind", "HOT_WATER", "number", "WW-1", "measure",
+                "CUBIC_METRES"), anna.session()).andExpect(status().isCreated()));
+        var w2 = id(postJson(meters, Map.of("unitId", house[2], "kind", "HOT_WATER", "number", "WW-2", "measure",
+                "CUBIC_METRES"), anna.session()).andExpect(status().isCreated()));
+        for (var r : new String[][] {{"2027-01-01", "100"}, {"2027-12-31", "130"}}) {
+            postJson("/api/meters/" + w1 + "/readings", Map.of("date", r[0], "value", r[1]), anna.session())
+                    .andExpect(status().isCreated());
+        }
+        var id = started();
+        // Max moved out on 30.06.2027 without a reading that day: no missing data, but a hint.
+        postJson("/api/meters/" + w2 + "/readings", Map.of("date", "2027-01-01", "value", "50"), anna.session());
+        postJson("/api/meters/" + w2 + "/readings", Map.of("date", "2027-12-31", "value", "60"), anna.session());
+        getWith(STATEMENTS + "/" + id, anna.session())
+                .andExpect(jsonPath("$.missing", hasSize(0)))
+                .andExpect(jsonPath("$.hints[0]").value("Whg. 2: Verbrauch Warmwasser nach Tagen aufgeteilt"));
+
+        // With the move-out reading Max bears his own 8 m³: 300,00 × 40 × 181 / 36.500 = 59,51 plus 700,00 × 8 / 40.
+        postJson("/api/meters/" + w2 + "/readings", Map.of("date", "2027-06-30", "value", "58"), anna.session())
+                .andExpect(status().isCreated());
+        var json = getWith(STATEMENTS + "/" + id, anna.session())
+                .andExpect(jsonPath("$.hints", hasSize(0)))
+                .andReturn().getResponse().getContentAsString();
+        getWith(STATEMENTS + "/" + id, anna.session())
+                .andExpect(jsonPath("$.results[" + index(json, erika) + "].shares." + water).value("705.00"))
+                .andExpect(jsonPath("$.results[" + index(json, max) + "].shares." + water).value("199.51"))
+                .andExpect(jsonPath("$.costs[?(@.costId == " + water + ")].meterKind").value(hasItem("HOT_WATER")));
+
+        postJson(STATEMENTS + "/" + id + "/settle", Map.of(), anna.session()).andExpect(status().isOk());
+        var pdf = jdbc.queryForObject("SELECT content FROM core.documents WHERE owner_type = 'longtermrental.tenancy' "
+                + "AND owner_id = ?", byte[].class, erika);
+        try (var doc = Loader.loadPDF(pdf)) {
+            assertThat(new PDFTextStripper().getText(doc)).contains("Verbrauch Warmwasser",
+                    "Warmwasser Beispiel: 30 % nach Wohnfläche, 70 % nach Verbrauch", "705,00 €");
+        }
+        getWith(STATEMENTS + "/" + id, anna.session())
+                .andExpect(jsonPath("$.costs[?(@.costId == " + water + ")].baseShare").value(hasItem(30)));
+    }
+
+    @Test
+    void missingHotWaterMeterBlocksSettling() throws Exception {
+        var body = new HashMap<String, Object>(Map.of("date", "2027-12-01", "amount", "1000.00", "counterparty",
+                "Warmwasser Beispiel", "allocation", "CONSUMPTION", "meterKind", "HOT_WATER", "baseShare", 30));
+        postJson("/api/properties/" + house[0] + "/costs", body, anna.session()).andExpect(status().isCreated());
+        var id = started();
+        getWith(STATEMENTS + "/" + id, anna.session())
+                .andExpect(jsonPath("$.missing", hasItem("Whg. 1: kein Zähler Warmwasser")));
+        postJson(STATEMENTS + "/" + id + "/settle", Map.of(), anna.session()).andExpect(status().isConflict());
+        body.put("baseShare", 20);
+        postJson("/api/properties/" + house[0] + "/costs", body, anna.session())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Bei Heizung und Warmwasser liegt der Grundanteil zwischen 30 und 50 %."));
+    }
 }
