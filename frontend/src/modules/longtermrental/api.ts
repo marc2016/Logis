@@ -12,6 +12,15 @@ export const stateLabel: Record<TenancyState, string> = {
 
 export const TENANCY_DOCUMENT_TYPE = 'longtermrental.tenancy'
 
+/** Categories of tenancy documents in display order (spec tenancies, „Documents of a tenancy“). */
+export const TENANCY_DOCUMENT_CATEGORIES = [
+  { key: 'CONTRACT', label: 'Mietvertrag' },
+  { key: 'HANDOVER', label: 'Übergabeprotokoll' },
+  { key: 'CORRESPONDENCE', label: 'Schriftverkehr' },
+  { key: 'UTILITY_STATEMENT', label: 'Nebenkostenabrechnung' },
+  { key: 'OTHER', label: 'Sonstiges' },
+]
+
 export interface UnitRef {
   id: number
   name: string

@@ -19,7 +19,7 @@ import { StateBadge } from '../StateBadge'
 import { TenancyDialog } from '../TenancyDialog'
 import { period } from '../format'
 import { backLabel, TENANCY_LIST, type BackState } from '../paths'
-import { TENANCIES, TENANCY_DOCUMENT_TYPE, tenantNames, unitLabel, useInvalidateTenancies, useTenancy, type Rent, type Tenant } from '../api'
+import { TENANCIES, TENANCY_DOCUMENT_CATEGORIES, TENANCY_DOCUMENT_TYPE, tenantNames, unitLabel, useInvalidateTenancies, useTenancy, type Rent, type Tenant } from '../api'
 
 type DialogState = { kind: 'edit' } | { kind: 'end' } | { kind: 'rent'; term: Rent | null } | null
 
@@ -280,7 +280,7 @@ export function TenancyPage() {
           <h2 id="tenancy-documents" className="text-lg font-semibold">
             Dokumente
           </h2>
-          <DocumentList ownerType={TENANCY_DOCUMENT_TYPE} ownerId={tenancy.id} canEdit />
+          <DocumentList ownerType={TENANCY_DOCUMENT_TYPE} ownerId={tenancy.id} canEdit categories={TENANCY_DOCUMENT_CATEGORIES} idPrefix="tenancy-doc" />
         </section>
       )}
 

@@ -6,6 +6,19 @@ export interface DocumentInfo {
   contentType: string
   sizeBytes: number
   createdAt: string
+  /** Category key for owner types with categories, else null. */
+  category: string | null
+}
+
+/** A category of an owner type: stable key and German label, in display order; the last one is the default. */
+export interface DocumentCategory {
+  key: string
+  label: string
+}
+
+/** Images the browser can show as a preview (no HEIC). */
+export function isPreviewable(contentType: string) {
+  return contentType === 'image/jpeg' || contentType === 'image/png' || contentType === 'image/webp'
 }
 
 export const DOCUMENT_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic,.heic,.pdf'
@@ -22,10 +35,11 @@ export function formatSize(bytes: number) {
 }
 
 /** Uploads one file to an owner; used directly and after creating a new owner. */
-export function uploadDocument(ownerType: string, ownerId: number, file: File) {
+export function uploadDocument(ownerType: string, ownerId: number, file: File, category?: string) {
   const body = new FormData()
   body.set('ownerType', ownerType)
   body.set('ownerId', String(ownerId))
   body.set('file', file)
+  if (category) body.set('category', category)
   return api<DocumentInfo>('/api/documents', { method: 'POST', body })
 }

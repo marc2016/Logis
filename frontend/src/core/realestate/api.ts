@@ -175,3 +175,13 @@ export function useInvalidateFinances(propertyId: number) {
 export function formatArea(area: string) {
   return `${area.replace(/\.?0+$/, '').replace('.', ',')} m²`
 }
+
+export const UNIT_DOCUMENT_TYPE = 'realestate.unit'
+
+/** Categories of unit documents in display order (spec properties, „Documents of a unit“). */
+export const UNIT_DOCUMENT_CATEGORIES = [
+  { key: 'PHOTOS', label: 'Zustandsfotos' },
+  { key: 'METERS', label: 'Zählerstände' },
+  { key: 'PLANS', label: 'Pläne' },
+  { key: 'OTHER', label: 'Sonstiges' },
+]

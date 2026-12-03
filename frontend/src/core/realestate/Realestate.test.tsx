@@ -230,4 +230,28 @@ describe('Transactions with targets', () => {
     expect(within(table).getAllByText(/Haus am Deich · Whg. 2/).length).toBeGreaterThan(0)
     expect(within(table).queryByRole('button', { name: 'Transaktion bearbeiten' })).not.toBeInTheDocument()
   })
+
+  it('shows the documents of the chosen unit, read-only for viewers of a unit', async () => {
+    mockApi({
+      ...base,
+      'GET /api/properties/8': {
+        body: { ...house, myRole: null, units: [{ ...house.units[0], myRole: 'EDITOR' }, { ...house.units[1], myRole: 'VIEWER' }] },
+      },
+      'GET /api/documents?ownerType=realestate.unit&ownerId=81': { body: [] },
+      'GET /api/documents?ownerType=realestate.unit&ownerId=82': {
+        body: [{ id: 5, fileName: 'Grundriss.pdf', contentType: 'application/pdf', sizeBytes: 2048, createdAt: '2027-01-02T10:00:00Z', category: 'PLANS' }],
+      },
+      'GET /api/transactions': { body: { items: [], page: 0, size: 50, totalItems: 0 } },
+    })
+    renderApp('/immobilien/8')
+    const user = userEvent.setup()
+    const section = await screen.findByRole('region', { name: 'Dokumente' })
+    expect(await within(section).findByText('Noch keine Dokumente.')).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'Dokument hinzufügen' })).toBeInTheDocument()
+    await user.click(within(section).getByRole('combobox', { name: 'Einheit' }))
+    await user.click(await screen.findByRole('option', { name: 'Whg. 2' }))
+    expect(await within(section).findByRole('region', { name: 'Pläne' })).toHaveTextContent('Grundriss.pdf')
+    expect(within(section).queryByRole('button', { name: 'Dokument hinzufügen' })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: 'Grundriss.pdf löschen' })).not.toBeInTheDocument()
+  })
 })

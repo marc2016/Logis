@@ -7,8 +7,8 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 `DocumentList` with thumbnails, viewer, category groups, upload category and change (design D1, D2). Verify with `DocumentList.test.tsx`.
-- [ ] 2.2 Tenancy page with categories; property page section „Dokumente“ with unit select (design D3). Verify with `TenancyPage.test.tsx` and `Realestate.test.tsx`.
+- [x] 2.1 `DocumentList` with thumbnails, viewer, category groups, upload category and change (design D1, D2). Verify with `DocumentList.test.tsx`.
+- [x] 2.2 Tenancy page with categories; property page section „Dokumente“ with unit select (design D3). Verify with `TenancyPage.test.tsx` and `Realestate.test.tsx`.
 
 ## 3. End-to-end
 

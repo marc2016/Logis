@@ -15,6 +15,7 @@ import { TransactionTable } from '@/core/ledger/transactions/TransactionTable'
 import { Pagination } from '@/core/ledger/transactions/Pagination'
 import { PropertyDialog } from './PropertyDialog'
 import { UnitDialog } from './UnitDialog'
+import { UnitDocuments } from './UnitDocuments'
 import { atLeast, formatAddress, formatArea, unitUsageLabel, useInvalidateProperties, useProperty, type Unit } from './api'
 
 // The finances section brings the table library; load it with the page section, not the main bundle.
@@ -163,6 +164,8 @@ export function PropertyDetailPage() {
           </ul>
         </section>
       )}
+
+      <UnitDocuments property={property} />
 
       <Suspense fallback={<p className="mb-8 text-muted-foreground">Finanzen werden geladen …</p>}>
         <PropertyFinances property={property} />
