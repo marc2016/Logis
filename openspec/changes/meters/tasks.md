@@ -7,7 +7,7 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 Section „Zähler“ with meter and reading dialogs, history and photo (design D4). Verify with `Meters.test.tsx`, incl. a viewer of one unit.
+- [x] 2.1 Section „Zähler“ with meter and reading dialogs, history and photo (design D4). Verify with `Meters.test.tsx`, incl. a viewer of one unit.
 
 ## 3. End-to-end
 
