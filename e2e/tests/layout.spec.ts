@@ -30,9 +30,12 @@ test('list pages fit on phone and tablet screens', async ({ page, api }) => {
   // Owner-use labels for the page „Labels“ (change owner-label-management).
   await call(api, 'POST', '/api/vacationrental/bookings', { unitId: home.unitId, arrival: '2030-08-01', departure: '2030-08-05', kind: 'OWNER', labels: ['Familie mit einem längeren Namen', 'Freunde B'] })
 
+  const meter = await call<{ id: number }>(api, 'POST', `/api/properties/${home.propertyId}/meters`, { unitId: home.unitId, kind: 'COLD_WATER', number: 'KW-123456789', measure: 'CUBIC_METRES', note: 'Im Keller hinter der Tür links' })
+  await call(api, 'POST', `/api/meters/${meter.id}/readings`, { date: '2030-01-01', value: '1234.567' })
+
   const problems = [
     ...(await check(page, '/ferienvermietung/buchungen', 'Buchungen')),
-    // The property page with its section „Dokumente“ (change tenancy-unit-documents).
+    // The property page with its sections „Dokumente“ (change tenancy-unit-documents) and „Zähler“ (change meters).
     ...(await check(page, `/immobilien/${home.propertyId}`, home.name)),
     ...(await check(page, `/ferienvermietung/labels?unitId=${home.unitId}`, 'Labels')),
     ...(await check(page, '/finanzen/transaktionen', 'Transaktionen')),
