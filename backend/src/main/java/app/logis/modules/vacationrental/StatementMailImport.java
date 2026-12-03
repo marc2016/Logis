@@ -124,7 +124,7 @@ class StatementMailImport {
     }
 
     /** The sender's display name: of an attached original, of an inline forward, or of the mail itself. */
-    private static String senderName(MailContent mail, byte[] raw) {
+    static String senderName(MailContent mail, byte[] raw) {
         try {
             var message = new MimeMessage(SESSION, new ByteArrayInputStream(raw));
             var attached = attached(message);

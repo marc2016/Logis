@@ -28,14 +28,16 @@ class BookingMailHandler implements MailHandler {
     private final MailRecognizer recognizer;
     private final ImportEngine engine;
     private final StatementMailImport statementImport;
+    private final ServiceInvoiceImport invoiceImport;
     private final RentalAccess access;
     private final BookingRepository bookings;
 
     BookingMailHandler(MailRecognizer recognizer, ImportEngine engine, StatementMailImport statementImport,
-            RentalAccess access, BookingRepository bookings) {
+            ServiceInvoiceImport invoiceImport, RentalAccess access, BookingRepository bookings) {
         this.recognizer = recognizer;
         this.engine = engine;
         this.statementImport = statementImport;
+        this.invoiceImport = invoiceImport;
         this.access = access;
         this.bookings = bookings;
     }
@@ -63,6 +65,11 @@ class BookingMailHandler implements MailHandler {
         if (statement.isPresent()) {
             return statement;
         }
+        // Service invoices: rules only, never the AI (spec service-invoices; design D1).
+        var invoice = invoiceImport.handle(ownerUserId, mail, raw);
+        if (invoice.isPresent()) {
+            return invoice;
+        }
         var recognition = recognizer.recognize(mail);
         var parsed = recognition.parsed();
         if (parsed == null) {
@@ -85,7 +92,8 @@ class BookingMailHandler implements MailHandler {
             "NOT_MATCHED", "Nicht zugeordnet",
             "PERIOD_TAKEN", "Zeitraum belegt",
             "DISCARDED", "Verworfen",
-            "STATEMENT_CREATED", "Abrechnung angelegt");
+            "STATEMENT_CREATED", "Abrechnung angelegt",
+            ServiceInvoiceImport.CREATED, "Rechnung erfasst");
 
     /** Same labels as {@code mailKindLabel} in the frontend's {@code modules/vacationrental/api.ts}. */
     static final java.util.Map<String, String> KIND_LABELS = java.util.Map.of(
@@ -97,7 +105,8 @@ class BookingMailHandler implements MailHandler {
             "OWNER_BLOCK", "Eigentümerblockung",
             "TICKET_RECEIPT", "Eingangsbestätigung",
             "EXTENSION", "Verlängerung",
-            "STATEMENT", "Abrechnung");
+            "STATEMENT", "Abrechnung",
+            ServiceInvoiceImport.KIND, "Rechnung");
 
     @Override
     public java.util.Set<String> agencyDomains() {

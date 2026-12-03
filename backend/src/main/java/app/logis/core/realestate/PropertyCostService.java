@@ -99,6 +99,11 @@ class PropertyCostService {
         costs.delete(cost);
     }
 
+    @Transactional(readOnly = true)
+    boolean exists(Long costId) {
+        return costs.existsById(costId);
+    }
+
     /** Whether the user sees the cost (any role on its target). */
     @Transactional(readOnly = true)
     boolean canRead(Long costId, Long userId) {
