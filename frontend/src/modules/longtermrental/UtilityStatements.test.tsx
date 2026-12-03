@@ -21,6 +21,10 @@ function result(overrides: Partial<UtilityResult> = {}): UtilityResult {
     advances: '1800.00',
     result: '-1200.00',
     documentId: null,
+    sentAt: null,
+    sentTo: null,
+    emails: ['erika@example.org'],
+    withoutEmail: [],
     ...overrides,
   }
 }
@@ -126,5 +130,60 @@ describe('Utility statements', () => {
     expect(within(results).getAllByRole('row')).toHaveLength(2)
     expect(within(results).queryByText('Erika Musterfrau')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Abrechnen' })).not.toBeInTheDocument()
+  })
+
+  it('sends a settled statement to all tenants and names those without an address', async () => {
+    let sent: unknown
+    const settled = statement({
+      state: 'SETTLED',
+      settledOn: '2028-03-15',
+      results: [
+        result({ documentId: 77 }),
+        result({ tenancyId: 601, unitName: 'Whg. 2', tenants: ['Max Mustermann'], emails: [], withoutEmail: ['Max Mustermann'], documentId: 78 }),
+      ],
+    })
+    mockApi({
+      ...base,
+      [`GET ${URL}/900`]: () => ({ body: settled }),
+      [`POST ${URL}/900/send`]: (init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body))
+        return { body: { statement: settled, problems: ['Max Mustermann: keine E-Mail-Adresse'] } }
+      },
+    })
+    renderApp('/dauervermietung/nebenkosten/900')
+    const user = userEvent.setup()
+    const results = await screen.findByRole('table', { name: 'Ergebnisse' })
+    expect(within(results).getByRole('row', { name: /Erika Musterfrau/ })).toHaveTextContent('noch nicht gesendet · an erika@example.org')
+    expect(within(results).getByRole('row', { name: /Max Mustermann/ })).toHaveTextContent('keine E-Mail-Adresse')
+    expect(within(results).queryByRole('button', { name: /Max Mustermann/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Alle senden' }))
+    expect(screen.getByText(/1 Mails mit PDF gehen raus/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ja' }))
+    await waitFor(() => expect(sent).toEqual({ tenancyIds: [] }))
+    expect(await screen.findByRole('status', { name: 'Hinweise zum Versand' })).toHaveTextContent('Max Mustermann: keine E-Mail-Adresse')
+  })
+
+  it('sends one tenancy again and shows when it was sent', async () => {
+    let sent: unknown
+    const settled = statement({
+      state: 'SETTLED',
+      settledOn: '2028-03-15',
+      results: [result({ documentId: 77, sentAt: '2028-03-16T09:00:00Z', sentTo: 'erika@example.org' })],
+    })
+    mockApi({
+      ...base,
+      [`GET ${URL}/900`]: { body: settled },
+      [`POST ${URL}/900/send`]: (init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body))
+        return { body: { statement: settled, problems: [] } }
+      },
+    })
+    renderApp('/dauervermietung/nebenkosten/900')
+    const user = userEvent.setup()
+    const row = within(await screen.findByRole('table', { name: 'Ergebnisse' })).getByRole('row', { name: /Erika Musterfrau/ })
+    expect(row).toHaveTextContent('gesendet am 16.03.2028 an erika@example.org')
+    await user.click(within(row).getByRole('button', { name: 'Erneut senden: Erika Musterfrau' }))
+    await waitFor(() => expect(sent).toEqual({ tenancyIds: [600] }))
   })
 })

@@ -7,7 +7,7 @@
 
 ## 2. Frontend
 
-- [ ] 2.1 „Alle senden“, per row send and sent state, problems after sending (design D4). Verify with `UtilityStatements.test.tsx`.
+- [x] 2.1 „Alle senden“, per row send and sent state, problems after sending (design D4). Verify with `UtilityStatements.test.tsx`.
 
 ## 3. End-to-end
 

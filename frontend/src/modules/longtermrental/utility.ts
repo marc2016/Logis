@@ -51,6 +51,13 @@ export interface UtilityResult {
   /** Positive: additional payment; negative: credit. */
   result: string
   documentId: number | null
+  /** Last mailing of the PDF; addresses only for editors. */
+  sentAt: string | null
+  sentTo: string | null
+  /** Tenant addresses the PDF goes to (editors only). */
+  emails: string[]
+  /** Tenants without an address (editors only). */
+  withoutEmail: string[]
 }
 
 export interface UtilityStatement {

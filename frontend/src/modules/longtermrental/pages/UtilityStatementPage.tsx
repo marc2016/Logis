@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeftIcon, FileTextIcon, Trash2Icon } from 'lucide-react'
+import { ArrowLeftIcon, FileTextIcon, SendIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -43,6 +44,19 @@ export function UtilityStatementPage() {
       if (method === 'DELETE') navigate(UTILITY_LIST)
       await invalidate()
       toast.success(done)
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+
+  const [problems, setProblems] = useState<string[]>([])
+  const send = useMutation({
+    mutationFn: (tenancyIds: number[]) =>
+      api<{ statement: UtilityStatement; problems: string[] }>(`${UTILITY_STATEMENTS}/${id}/send`, { json: { tenancyIds } }),
+    onSuccess: async (result) => {
+      setProblems(result.problems)
+      await invalidate()
+      const sent = result.statement.results.filter((r) => r.sentAt).length
+      toast.success(result.problems.length ? 'Versand abgeschlossen, mit Hinweisen.' : `Abrechnung gesendet (${sent}).`)
     },
     onError: (err) => toast.error(errorMessage(err)),
   })
@@ -101,6 +115,16 @@ export function UtilityStatementPage() {
         {statement.canEdit && (
           <div className="flex flex-wrap gap-2">
             {settled ? (
+              <>
+              <ConfirmButton
+                variant="default"
+                question={`Abrechnung an die Mieter senden? ${statement.results.filter((r) => r.emails.length > 0).length} Mails mit PDF gehen raus, mit Kopie an dich.`}
+                disabled={send.isPending}
+                onConfirm={() => send.mutate([])}
+              >
+                <SendIcon />
+                Alle senden
+              </ConfirmButton>
               <ConfirmButton
                 question="Abrechnung stornieren? Die Einträge im Mietkonto und die PDFs werden entfernt."
                 disabled={action.isPending}
@@ -108,6 +132,7 @@ export function UtilityStatementPage() {
               >
                 Stornieren
               </ConfirmButton>
+              </>
             ) : (
               <>
                 <ConfirmButton
@@ -150,6 +175,17 @@ export function UtilityStatementPage() {
         </div>
       )}
 
+      {problems.length > 0 && (
+        <div role="status" aria-label="Hinweise zum Versand" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">
+          <p className="font-medium">Nicht gesendet:</p>
+          <ul className="list-disc pl-5">
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <section className="space-y-3" aria-labelledby="us-results">
         <h2 id="us-results" className="text-lg font-semibold">
           Ergebnis je Mietverhältnis
@@ -166,7 +202,7 @@ export function UtilityStatementPage() {
                   <TableHead className="text-right">Anteil</TableHead>
                   <TableHead className="text-right">Vorauszahlungen</TableHead>
                   <TableHead className="text-right">Ergebnis</TableHead>
-                  {settled && <TableHead className="w-16" />}
+                  {settled && <TableHead className="w-24" />}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -180,6 +216,16 @@ export function UtilityStatementPage() {
                         {statement.multiUnit ? `${r.unitName} · ` : ''}
                         {r.occupants !== null ? `${r.occupants} ${r.occupants === 1 ? 'Person' : 'Personen'}` : 'Personen fehlen'}
                       </span>
+                      {settled && statement.canEdit && (
+                        <span className="block text-xs text-muted-foreground">
+                          {r.sentAt
+                            ? `gesendet am ${formatDate(r.sentAt.slice(0, 10))} an ${r.sentTo}`
+                            : r.emails.length
+                              ? `noch nicht gesendet · an ${r.emails.join(', ')}`
+                              : 'keine E-Mail-Adresse'}
+                          {r.withoutEmail.length > 0 && r.emails.length > 0 && ` · ohne Adresse: ${r.withoutEmail.join(', ')}`}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">{r.days}</TableCell>
                     <TableCell className="text-right">
@@ -193,6 +239,18 @@ export function UtilityStatementPage() {
                     </TableCell>
                     {settled && (
                       <TableCell className="text-right">
+                        {statement.canEdit && r.emails.length > 0 && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`${r.sentAt ? 'Erneut senden' : 'An Mieter senden'}: ${tenantLabel(r.tenants)}`}
+                            title={r.sentAt ? 'Erneut senden' : 'An Mieter senden'}
+                            disabled={send.isPending}
+                            onClick={() => send.mutate([r.tenancyId])}
+                          >
+                            <SendIcon />
+                          </Button>
+                        )}
                         {r.documentId !== null && (
                           <Button variant="ghost" size="icon" asChild>
                             <a href={`/api/documents/${r.documentId}`} download aria-label={`PDF für ${tenantLabel(r.tenants)}`}>
