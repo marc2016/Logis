@@ -27,6 +27,18 @@ test('a property with two units and a cost that shows in its finances', async ({
   await expect(units.getByText('Whg. 1', { exact: true })).toBeVisible()
   await expect(units.getByText('Whg. 2', { exact: true })).toBeVisible()
 
+  // A floor plan of „Whg. 2“ (change tenancy-unit-documents).
+  const documents = page.getByRole('region', { name: 'Dokumente' })
+  await documents.getByRole('combobox', { name: 'Einheit' }).click()
+  await page.getByRole('option', { name: 'Whg. 2' }).click()
+  await documents.getByRole('combobox', { name: 'Kategorie für neue Dokumente' }).click()
+  await page.getByRole('option', { name: 'Pläne' }).click()
+  await documents.getByLabel('Dokument auswählen').setInputFiles({ name: 'Grundriss.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% e2e plan\n') })
+  await expect(documents.getByRole('region', { name: 'Pläne' })).toContainText('Grundriss.pdf')
+  await documents.getByRole('combobox', { name: 'Einheit' }).click()
+  await page.getByRole('option', { name: 'Whg. 1' }).click()
+  await expect(documents.getByText('Noch keine Dokumente.')).toBeVisible()
+
   const finances = page.getByRole('region', { name: 'Finanzen' })
   await finances.getByRole('button', { name: 'Kosten' }).click()
   const cost = page.getByRole('dialog', { name: 'Kosten erfassen' })

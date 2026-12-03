@@ -32,6 +32,8 @@ test('list pages fit on phone and tablet screens', async ({ page, api }) => {
 
   const problems = [
     ...(await check(page, '/ferienvermietung/buchungen', 'Buchungen')),
+    // The property page with its section „Dokumente“ (change tenancy-unit-documents).
+    ...(await check(page, `/immobilien/${home.propertyId}`, home.name)),
     ...(await check(page, `/ferienvermietung/labels?unitId=${home.unitId}`, 'Labels')),
     ...(await check(page, '/finanzen/transaktionen', 'Transaktionen')),
     ...(await check(page, '/posteingang', 'Posteingang')),

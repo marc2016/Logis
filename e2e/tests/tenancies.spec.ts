@@ -10,6 +10,9 @@ async function navigate(page: Page, entry: string) {
   if (isPhone(page)) await page.keyboard.press('Escape')
 }
 
+/** A valid 1×1 PNG, so the browser draws the preview. */
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
 test('a tenancy from the vacant unit to the rent change, the contract and the vacancy after its end', async ({ page, api }) => {
   // A property in long-term rental.
   const entity = await owner(api)
@@ -66,15 +69,25 @@ test('a tenancy from the vacant unit to the rent change, the contract and the va
   await expect(history).toContainText(germanDate(changed))
   await expect(facts).toContainText('Miete 830,00 €')
 
-  // The contract.
+  // The contract as „Mietvertrag“, a photo for the handover with a preview (change tenancy-unit-documents).
   const documents = page.getByRole('region', { name: 'Dokumente' })
+  await documents.getByRole('combobox', { name: 'Kategorie für neue Dokumente' }).click()
+  await page.getByRole('option', { name: 'Mietvertrag' }).click()
   await documents.getByLabel('Dokument auswählen').setInputFiles({
     name: 'Mietvertrag.pdf',
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4\n% e2e test contract\n'),
   })
-  await expect(documents.getByText('Mietvertrag.pdf')).toBeVisible()
+  await expect(documents.getByRole('region', { name: 'Mietvertrag' })).toContainText('Mietvertrag.pdf')
   await expect(documents.getByRole('link', { name: 'Mietvertrag.pdf herunterladen' })).toBeVisible()
+  await documents.getByRole('combobox', { name: 'Kategorie für neue Dokumente' }).click()
+  await page.getByRole('option', { name: 'Übergabeprotokoll' }).click()
+  await documents.getByLabel('Dokument auswählen').setInputFiles({ name: 'Zaehler.png', mimeType: 'image/png', buffer: PIXEL })
+  await documents.getByRole('button', { name: 'Zaehler.png ansehen' }).click()
+  const viewer = page.getByRole('dialog', { name: 'Zaehler.png' })
+  await expect(viewer.getByRole('img', { name: 'Zaehler.png' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(documents.getByRole('region', { name: 'Übergabeprotokoll' })).toContainText('Zaehler.png')
 
   // The tenancy ends; from the next day the unit is vacant.
   const end = inDays(-2)

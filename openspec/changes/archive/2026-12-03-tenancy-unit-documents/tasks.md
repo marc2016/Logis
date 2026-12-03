@@ -12,11 +12,11 @@
 
 ## 3. End-to-end
 
-- [ ] 3.1 Extend `tenancies.spec.ts` (contract as „Mietvertrag“, photo preview) and `properties.spec.ts` (document of a unit); the property page in `layout.spec.ts`. Rows in `e2e/COVERAGE.md`. Verify on desktop and phone.
+- [x] 3.1 Extend `tenancies.spec.ts` (contract as „Mietvertrag“, photo preview) and `properties.spec.ts` (document of a unit); the property page in `layout.spec.ts`. Rows in `e2e/COVERAGE.md`. Verify on desktop and phone.
 
 ## 4. Verification
 
-- [ ] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests. All must be green.
+- [x] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests. All must be green.
 
 ## Workflow follow-up
 
