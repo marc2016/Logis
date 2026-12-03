@@ -12,11 +12,11 @@
 
 ## 3. End-to-end
 
-- [ ] 3.1 Extend `utility-statements.spec.ts` with a hot water cost by consumption and meter readings. Verify on desktop and phone.
+- [x] 3.1 Extend `utility-statements.spec.ts` with a hot water cost by consumption and meter readings. Verify on desktop and phone.
 
 ## 4. Verification
 
-- [ ] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests. All must be green.
+- [x] 4.1 Run backend and frontend tests, lint, build and the affected end-to-end tests. All must be green.
 
 ## Workflow follow-up
 
