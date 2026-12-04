@@ -133,6 +133,66 @@ describe('Booking page', () => {
     expect(screen.getByText('Keine Quelle – die Buchung wurde von Hand erfasst.')).toBeInTheDocument()
   })
 
+  it('opens a stored booking mail in the mail view with a safe frame and its attachments', async () => {
+    mockApi({
+      ...api(),
+      'GET /api/documents': {
+        body: [{ id: 41, fileName: 'Buchung 250905.eml', contentType: 'message/rfc822', sizeBytes: 5120, createdAt: '2026-11-06T11:15:00Z', category: null }],
+      },
+      'GET /api/documents/41/mail': {
+        body: {
+          readable: true,
+          from: 'Fewo & Meer <buchung@example.org>',
+          to: ['anna@example.org'],
+          cc: [],
+          date: '2026-11-06T11:15:00Z',
+          subject: SUBJECT,
+          html: '<table><tr><td>Buchungsnummer</td><td>250905</td></tr></table>',
+          text: TEXT,
+          forwarded: null,
+          attachments: [
+            { index: 0, fileName: 'Bestaetigung.pdf', sizeBytes: 2048, contentType: 'application/pdf', inline: true },
+            { index: 1, fileName: 'Daten.xlsx', sizeBytes: 1024, contentType: 'application/octet-stream', inline: false },
+          ],
+        },
+      },
+    })
+    renderApp('/ferienvermietung/buchungen/500')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Buchung 250905.eml öffnen' }))
+    const dialog = await screen.findByRole('dialog', { name: SUBJECT })
+    expect(await within(dialog).findByText('Fewo & Meer <buchung@example.org>')).toBeInTheDocument()
+    const frame = within(dialog).getByTitle('Mailinhalt')
+    expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox')
+    expect(frame.getAttribute('srcdoc')).toContain('<td>250905</td>')
+    const attachments = within(dialog).getByRole('region', { name: 'Anhänge' })
+    const pdf = within(attachments).getByRole('link', { name: /Bestaetigung\.pdf/ })
+    expect(pdf).toHaveAttribute('href', '/api/documents/41/mail/attachments/0?inline=true')
+    expect(pdf).toHaveAttribute('target', '_blank')
+    const other = within(attachments).getByRole('link', { name: /Daten\.xlsx/ })
+    expect(other).toHaveAttribute('href', '/api/documents/41/mail/attachments/1')
+    expect(other).toHaveAttribute('download', 'Daten.xlsx')
+    expect(within(dialog).getByRole('link', { name: 'Als .eml herunterladen' })).toHaveAttribute('href', '/api/documents/41')
+  })
+
+  it('explains a mail document that cannot be read', async () => {
+    mockApi({
+      ...api(),
+      'GET /api/documents': {
+        body: [{ id: 42, fileName: 'kaputt.eml', contentType: 'message/rfc822', sizeBytes: 10, createdAt: '2026-11-06T11:15:00Z', category: null }],
+      },
+      'GET /api/documents/42/mail': {
+        body: { readable: false, from: null, to: [], cc: [], date: null, subject: null, html: null, text: null, forwarded: null, attachments: [] },
+      },
+    })
+    renderApp('/ferienvermietung/buchungen/500')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'kaputt.eml öffnen' }))
+    const dialog = await screen.findByRole('dialog', { name: 'kaputt.eml' })
+    expect(await within(dialog).findByText('Die E-Mail konnte nicht gelesen werden.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Als .eml herunterladen' })).toHaveAttribute('href', '/api/documents/42')
+  })
+
   it('links a settled booking to its statement and back', async () => {
     mockApi({
       ...api(booking({ status: 'SETTLED', statementId: 900 })),

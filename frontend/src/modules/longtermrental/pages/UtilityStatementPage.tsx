@@ -269,7 +269,7 @@ export function UtilityStatementPage() {
                         )}
                         {r.documentId !== null && (
                           <Button variant="ghost" size="icon" asChild>
-                            <a href={`/api/documents/${r.documentId}`} download aria-label={`PDF für ${tenantLabel(r.tenants)}`}>
+                            <a href={`/api/documents/${r.documentId}?inline=true`} target="_blank" rel="noopener" aria-label={`PDF für ${tenantLabel(r.tenants)}`}>
                               <FileTextIcon />
                             </a>
                           </Button>

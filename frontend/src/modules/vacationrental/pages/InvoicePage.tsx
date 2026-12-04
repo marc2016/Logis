@@ -127,7 +127,7 @@ function InvoiceDetails({ invoice }: { invoice: Invoice }) {
         <div className="flex flex-wrap gap-2">
           {invoice.documentId && (
             <Button asChild size="sm" variant="outline">
-              <a href={`/api/documents/${invoice.documentId}`}>
+              <a href={`/api/documents/${invoice.documentId}?inline=true`} target="_blank" rel="noopener">
                 <FileTextIcon />
                 PDF
               </a>

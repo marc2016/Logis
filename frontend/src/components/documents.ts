@@ -21,9 +21,17 @@ export function isPreviewable(contentType: string) {
   return contentType === 'image/jpeg' || contentType === 'image/png' || contentType === 'image/webp'
 }
 
-export const DOCUMENT_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic,.heic,.pdf'
+export const isPdf = (contentType: string) => contentType === 'application/pdf'
+
+/** Stored mails (.eml): uploaded ones and those the booking import keeps. */
+export const isMail = (contentType: string) => contentType === 'message/rfc822'
+
+/** Inline address: PDFs open in the browser, images show as preview. */
+export const inlineUrl = (id: number) => `/api/documents/${id}?inline=true`
+
+export const DOCUMENT_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic,message/rfc822,.heic,.pdf,.eml'
 export const MAX_BYTES = 10 * 1024 * 1024
-export const DOCUMENT_RULE = 'Nur PDF- oder Bilddateien bis 10 MB'
+export const DOCUMENT_RULE = 'Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB'
 
 export const documentKeys = {
   list: (ownerType: string, ownerId: number) => ['documents', ownerType, ownerId] as const,

@@ -38,6 +38,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -166,6 +167,57 @@ class MailInboxTest extends IntegrationTest {
         mails.fetchOlder(userId, LocalDate.of(2026, 11, 1));
         assertThat(inbox(session)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT length(raw) FROM core.mails WHERE id = ?", Integer.class, id)).isZero();
+    }
+
+    @Test
+    void originalWithAttachmentsForTheOwnerOnly() throws Exception {
+        var eml = String.join("\r\n", "From: Erika Musterfrau <erika@example.org>", "Subject: Rechnung: Mai/Juni",
+                "Message-ID: <original." + System.nanoTime() + "@example.org>", "MIME-Version: 1.0",
+                "Content-Type: multipart/mixed; boundary=\"b1\"", "", "--b1", "Content-Type: text/plain; charset=UTF-8", "",
+                "Anbei die Rechnung.", "--b1", "Content-Type: application/pdf",
+                "Content-Disposition: attachment; filename=\"Rechnung.pdf\"", "", "%PDF-1.7 Test", "--b1--", "")
+                .getBytes(StandardCharsets.UTF_8);
+        greenMail.getManagers().getImapHostManager().getInbox(mailUser).appendMessage(
+                new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(eml)), new Flags(),
+                Date.from(Instant.parse("2026-11-05T10:00:00Z")));
+        mails.pollNow(userId);
+        var id = ((Number) inbox(session).getFirst().get("id")).longValue();
+
+        getWith("/api/mail/inbox/" + id + "/original", session)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readable").value(true))
+                .andExpect(jsonPath("$.subject").value("Rechnung: Mai/Juni"))
+                .andExpect(jsonPath("$.text").value("Anbei die Rechnung."))
+                .andExpect(jsonPath("$.attachments[0].fileName").value("Rechnung.pdf"));
+        getWith("/api/mail/inbox/" + id + "/original/attachments/0?inline=true", session)
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", containsString("inline")));
+        getWith("/api/mail/inbox/" + id + "/original/attachments/5", session).andExpect(status().isNotFound());
+        getWith("/api/mail/inbox/" + id + "/original.eml", session)
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("message/rfc822"))
+                .andExpect(header().string("Content-Disposition", containsString("Rechnung")))
+                .andExpect(header().string("Content-Disposition", containsString("attachment")));
+
+        var bert = login(createUser(Role.USER, true));
+        getWith("/api/mail/inbox/" + id + "/original", bert)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Mail nicht gefunden"));
+        getWith("/api/mail/inbox/" + id + "/original/attachments/0", bert).andExpect(status().isNotFound());
+        getWith("/api/mail/inbox/" + id + "/original.eml", bert).andExpect(status().isNotFound());
+
+        mvc.perform(delete("/api/mail/inbox/" + id).with(csrf()).session(session)).andExpect(status().isNoContent());
+        getWith("/api/mail/inbox/" + id + "/original", session)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Mail nicht gefunden"));
+    }
+
+    @Test
+    void emlNameFromTheSubject() {
+        assertThat(MailController.emlName("Rechnung: Mai/Juni", 7L)).isEqualTo("Rechnung  Mai Juni.eml");
+        assertThat(MailController.emlName("  ", 7L)).isEqualTo("E-Mail 7.eml");
+        assertThat(MailController.emlName(null, 7L)).isEqualTo("E-Mail 7.eml");
     }
 
     @Test

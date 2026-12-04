@@ -60,7 +60,7 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                "Nur PDF- oder Bilddateien bis 10 MB"));
+                "Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB"));
     }
 
     @Override

@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { MailViewDialog } from '@/components/mail/MailView'
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { mailKeys, useInvalidateAfterMail, type InboxItem } from './api'
@@ -12,6 +14,7 @@ import { useMailLabels } from './labels'
 /** Details of a fetched mail with the generic actions and those of the module that handled it. */
 export function InboxDialog({ item, onClose }: { item: InboxItem; onClose: () => void }) {
   const labels = useMailLabels()
+  const [original, setOriginal] = useState(false)
   const module = labels.moduleOf(item)
   const invalidate = useInvalidateAfterMail()
   const { data: text } = useQuery({
@@ -56,6 +59,9 @@ export function InboxDialog({ item, onClose }: { item: InboxItem; onClose: () =>
         )}
 
         <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(true)}>
+            Original öffnen
+          </Button>
           {item.retryable && (
             <Button type="button" size="sm" variant="outline" disabled={action.isPending} onClick={() => action.mutate({ url: `${base}/retry`, done: 'Mail erneut verarbeitet.' })}>
               Erneut verarbeiten
@@ -78,6 +84,15 @@ export function InboxDialog({ item, onClose }: { item: InboxItem; onClose: () =>
         <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs" aria-label="Mailtext">
           {text?.text ?? 'Wird geladen …'}
         </pre>
+        {original && (
+          <MailViewDialog
+            url={`${base}/original`}
+            attachmentsUrl={`${base}/original/attachments`}
+            downloadUrl={`${base}/original.eml`}
+            fallbackTitle={item.subject || 'Mail'}
+            onClose={() => setOriginal(false)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

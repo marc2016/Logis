@@ -40,6 +40,16 @@ describe('Tenancy documents', () => {
     expect(within(viewer).getByRole('img', { name: 'Zähler.jpg' })).toHaveAttribute('src', '/api/documents/2?inline=true')
   })
 
+  it('opens PDFs in a new tab and keeps the download', async () => {
+    setup()
+    const section = await screen.findByRole('region', { name: 'Dokumente' })
+    const open = await within(section).findByRole('link', { name: 'Mietvertrag.pdf öffnen' })
+    expect(open).toHaveAttribute('href', '/api/documents/1?inline=true')
+    expect(open).toHaveAttribute('target', '_blank')
+    expect(within(section).getByRole('link', { name: 'Mietvertrag.pdf herunterladen' })).toHaveAttribute('href', '/api/documents/1')
+    expect(within(section).queryByRole('link', { name: 'Zähler.jpg öffnen' })).not.toBeInTheDocument()
+  })
+
   it('changes the category and uploads with the chosen category', async () => {
     let patched: unknown
     let uploaded: FormData | undefined

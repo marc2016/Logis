@@ -331,6 +331,16 @@ class MailService {
         return mails.findOwn(mailId, userId).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
     }
 
+    /** The raw bytes of an own mail; a deleted mail (content removed) counts as not found. */
+    @Transactional(readOnly = true)
+    byte[] original(Long userId, Long mailId) {
+        var raw = get(userId, mailId).getRaw();
+        if (raw == null || raw.length == 0) {
+            throw ApiException.notFound(NOT_FOUND);
+        }
+        return raw;
+    }
+
     StoredMail retry(Long userId, Long mailId) {
         var mail = get(userId, mailId);
         if (!mail.retryable()) {

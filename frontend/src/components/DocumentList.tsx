@@ -11,6 +11,9 @@ import {
   DOCUMENT_RULE,
   documentKeys,
   formatSize,
+  inlineUrl,
+  isMail,
+  isPdf,
   isPreviewable,
   MAX_BYTES,
   uploadDocument,
@@ -18,6 +21,7 @@ import {
   type DocumentInfo,
 } from './documents'
 import { errorMessage } from '@/lib/errors'
+import { MailViewDialog } from './mail/MailView'
 
 function tooLarge(file: File) {
   return file.size > MAX_BYTES
@@ -33,8 +37,6 @@ interface ExistingProps {
   idPrefix?: string
 }
 
-const inlineUrl = (d: DocumentInfo) => `/api/documents/${d.id}?inline=true`
-
 /** Documents of an existing owner: thumbnails for images, download, upload right away, category, delete. */
 export function DocumentList({ ownerType, ownerId, canEdit, categories, idPrefix = 'doc' }: ExistingProps) {
   const queryClient = useQueryClient()
@@ -46,6 +48,7 @@ export function DocumentList({ ownerType, ownerId, canEdit, categories, idPrefix
   const [errors, setErrors] = useState<string[]>([])
   const [category, setCategory] = useState(categories?.[categories.length - 1]?.key ?? '')
   const [viewing, setViewing] = useState<DocumentInfo | null>(null)
+  const [reading, setReading] = useState<DocumentInfo | null>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: key })
 
   const upload = useMutation({
@@ -84,12 +87,22 @@ export function DocumentList({ ownerType, ownerId, canEdit, categories, idPrefix
     <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
       {isPreviewable(d.contentType) ? (
         <button type="button" className="shrink-0 overflow-hidden rounded border" aria-label={`${d.fileName} ansehen`} onClick={() => setViewing(d)}>
-          <img src={inlineUrl(d)} alt="" loading="lazy" className="size-12 object-cover" />
+          <img src={inlineUrl(d.id)} alt="" loading="lazy" className="size-12 object-cover" />
         </button>
       ) : (
         <FileIcon className="size-4 shrink-0 text-muted-foreground" />
       )}
-      <span className="min-w-0 flex-1 truncate">{d.fileName}</span>
+      {isPdf(d.contentType) ? (
+        <a href={inlineUrl(d.id)} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate underline-offset-4 hover:underline" aria-label={`${d.fileName} öffnen`}>
+          {d.fileName}
+        </a>
+      ) : isMail(d.contentType) ? (
+        <button type="button" className="min-w-0 flex-1 truncate text-left underline-offset-4 hover:underline" aria-label={`${d.fileName} öffnen`} onClick={() => setReading(d)}>
+          {d.fileName}
+        </button>
+      ) : (
+        <span className="min-w-0 flex-1 truncate">{d.fileName}</span>
+      )}
       <span className="text-xs text-muted-foreground">{formatSize(d.sizeBytes)}</span>
       {canEdit && categories && (
         <Select value={d.category ?? ''} onValueChange={(v) => recategorize.mutate({ id: d.id, category: v })}>
@@ -161,6 +174,15 @@ export function DocumentList({ ownerType, ownerId, canEdit, categories, idPrefix
         </div>
       )}
       <FileErrors errors={errors} />
+      {reading && (
+        <MailViewDialog
+          url={`/api/documents/${reading.id}/mail`}
+          attachmentsUrl={`/api/documents/${reading.id}/mail/attachments`}
+          downloadUrl={`/api/documents/${reading.id}`}
+          fallbackTitle={reading.fileName}
+          onClose={() => setReading(null)}
+        />
+      )}
       {viewing && (
         <Dialog open onOpenChange={(o) => !o && setViewing(null)}>
           <DialogContent className="sm:max-w-3xl">
@@ -168,7 +190,7 @@ export function DocumentList({ ownerType, ownerId, canEdit, categories, idPrefix
               <DialogTitle className="break-all">{viewing.fileName}</DialogTitle>
               <DialogDescription>{formatSize(viewing.sizeBytes)}</DialogDescription>
             </DialogHeader>
-            <img src={inlineUrl(viewing)} alt={viewing.fileName} className="max-h-[70svh] w-full rounded object-contain" />
+            <img src={inlineUrl(viewing.id)} alt={viewing.fileName} className="max-h-[70svh] w-full rounded object-contain" />
             <Button variant="outline" asChild>
               <a href={`/api/documents/${viewing.id}`} download={viewing.fileName}>
                 <DownloadIcon />

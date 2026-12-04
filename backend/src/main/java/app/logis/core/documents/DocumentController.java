@@ -1,6 +1,8 @@
 package app.logis.core.documents;
 
 import app.logis.core.auth.LogisPrincipal;
+import app.logis.core.mail.MailFiles;
+import app.logis.core.mail.MailView;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -55,8 +57,9 @@ class DocumentController {
         return service.changeCategory(me.userId(), id, body.category());
     }
 
-    /** Images the browser shows itself (no HEIC); only these are sent inline for previews. */
-    private static final java.util.Set<String> INLINE = java.util.Set.of("image/jpeg", "image/png", "image/webp");
+    /** Types the browser shows itself (images without HEIC, PDFs); only these are sent inline. */
+    private static final java.util.Set<String> INLINE = java.util.Set.of("image/jpeg", "image/png", "image/webp",
+            "application/pdf");
 
     @GetMapping("/{id}")
     ResponseEntity<byte[]> download(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean inline,
@@ -70,6 +73,18 @@ class DocumentController {
                         .filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(file.content());
+    }
+
+    /** The mail view of a stored mail (change open-files). */
+    @GetMapping("/{id}/mail")
+    MailView mail(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
+        return MailView.parse(service.mail(me.userId(), id).content());
+    }
+
+    @GetMapping("/{id}/mail/attachments/{index}")
+    ResponseEntity<byte[]> mailAttachment(@PathVariable Long id, @PathVariable int index,
+            @RequestParam(defaultValue = "false") boolean inline, @AuthenticationPrincipal LogisPrincipal me) {
+        return MailFiles.response(service.mailAttachment(me.userId(), id, index), inline);
     }
 
     @DeleteMapping("/{id}")

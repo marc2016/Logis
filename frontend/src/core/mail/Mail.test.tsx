@@ -187,6 +187,32 @@ describe('Inbox', () => {
   })
 
 
+  it('opens the original mail with a forwarded mail and offers it as .eml', async () => {
+    const mail = (overrides: object) => ({
+      readable: true, from: 'Erika Musterfrau <erika@example.org>', to: ['anna@example.org'], cc: [], date: '2026-11-07T08:00:00Z',
+      subject: 'WG: Umbuchung 250905', html: null, text: 'Siehe unten.', forwarded: null, attachments: [], ...overrides,
+    })
+    mockApi({
+      ...base,
+      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/inbox': { body: [inboxItem({ result: 'NOT_RECOGNISED', subject: 'WG: Umbuchung 250905', handler: null, kind: null })] },
+      'GET /api/mail/inbox/31/text': { body: { id: 31, subject: 'x', text: '...' } },
+      'GET /api/mail/inbox/31/original': {
+        body: mail({ forwarded: mail({ subject: 'Umbuchung 250905', from: 'buchung@example.org', text: 'Neue Abreise 09.11.2026' }) }),
+      },
+    })
+    renderApp('/posteingang')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('row', { name: /Umbuchung/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Original öffnen' }))
+    const view = await screen.findByRole('dialog', { name: 'WG: Umbuchung 250905', description: 'E-Mail' })
+    expect(await within(view).findByLabelText('Mailinhalt')).toHaveTextContent('Siehe unten.')
+    const forwarded = within(view).getByRole('region', { name: 'Weitergeleitete E-Mail' })
+    expect(forwarded).toHaveTextContent('buchung@example.org')
+    expect(within(forwarded).getByLabelText('Inhalt der weitergeleiteten E-Mail')).toHaveTextContent('Neue Abreise 09.11.2026')
+    expect(within(view).getByRole('link', { name: 'Als .eml herunterladen' })).toHaveAttribute('href', '/api/mail/inbox/31/original.eml')
+  })
+
   it('shows module labels and "Posteingang" in the sidebar', async () => {
     mockApi({ ...base, 'GET /api/mail/mailbox': { body: mailbox }, 'GET /api/mail/inbox': { body: [inboxItem()] } })
     renderApp('/posteingang')

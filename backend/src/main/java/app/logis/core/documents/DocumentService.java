@@ -1,5 +1,7 @@
 package app.logis.core.documents;
 
+import app.logis.core.files.FileType;
+import app.logis.core.mail.MailView;
 import app.logis.core.web.ApiException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,7 +25,7 @@ import java.util.stream.Collectors;
 class DocumentService {
 
     static final long MAX_BYTES = 10L * 1024 * 1024;
-    static final String INVALID_FILE = "Nur PDF- oder Bilddateien bis 10 MB";
+    static final String INVALID_FILE = "Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB";
     private static final String NOT_FOUND = "Dokument nicht gefunden";
 
     private final JdbcTemplate jdbc;
@@ -70,7 +72,9 @@ class DocumentService {
         if (content.length == 0 || content.length > MAX_BYTES) {
             throw ApiException.badRequest(INVALID_FILE);
         }
-        var contentType = FileType.detect(content).orElseThrow(() -> ApiException.badRequest(INVALID_FILE));
+        var contentType = FileType.detect(content)
+                .or(() -> FileType.isMail(content) ? java.util.Optional.of(FileType.MAIL) : java.util.Optional.empty())
+                .orElseThrow(() -> ApiException.badRequest(INVALID_FILE));
         var fileName = fileName(originalName);
         var now = clock.instant();
         var keys = new GeneratedKeyHolder();
@@ -139,6 +143,23 @@ class DocumentService {
         requireRead(userId, owner.type(), owner.id());
         return jdbc.queryForObject("SELECT file_name, content_type, content FROM core.documents WHERE id = ?",
                 (rs, i) -> new Download(rs.getString(1), rs.getString(2), rs.getBytes(3)), documentId);
+    }
+
+    /** A stored mail document; other documents count as not found. */
+    @Transactional(readOnly = true)
+    Download mail(Long userId, Long documentId) {
+        var file = download(userId, documentId);
+        if (!FileType.MAIL.equals(file.contentType())) {
+            throw ApiException.notFound(NOT_FOUND);
+        }
+        return file;
+    }
+
+    /** An attachment of a stored mail document. */
+    @Transactional(readOnly = true)
+    MailView.File mailAttachment(Long userId, Long documentId, int index) {
+        return MailView.attachment(mail(userId, documentId).content(), index)
+                .orElseThrow(() -> ApiException.notFound(NOT_FOUND));
     }
 
     void delete(Long userId, Long documentId) {

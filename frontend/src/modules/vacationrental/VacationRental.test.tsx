@@ -205,7 +205,7 @@ describe('Booking dialog', () => {
       'GET /api/vacationrental/bookings': { body: bookingPage([]) },
       'POST /api/vacationrental/bookings': { status: 201, body: booking({ id: 502 }) },
       'GET /api/vacationrental/bookings/502': { body: booking({ id: 502 }) },
-      'POST /api/documents': { status: 400, body: { detail: 'Nur PDF- oder Bilddateien bis 10 MB' } },
+      'POST /api/documents': { status: 400, body: { detail: 'Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB' } },
       'GET /api/documents': { body: [] },
     })
     const { router } = renderApp('/ferienvermietung/buchungen')
@@ -218,7 +218,7 @@ describe('Booking dialog', () => {
 
     // The booking is saved: its page opens, where the document can be tried again.
     await waitFor(() => expect(router.state.location.pathname).toBe('/ferienvermietung/buchungen/502'))
-    expect(await screen.findByText(/kaputt\.pdf: Nur PDF- oder Bilddateien bis 10 MB/)).toBeInTheDocument()
+    expect(await screen.findByText(/kaputt\.pdf: Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB/)).toBeInTheDocument()
     // The form is rebuilt when the saved booking loads, so look the field up again on each try.
     await waitFor(() => expect(screen.getByLabelText('Dokument auswählen')).toBeInTheDocument())
   })

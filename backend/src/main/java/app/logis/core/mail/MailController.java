@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -143,6 +144,35 @@ class MailController {
     MailText text(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
         var mail = mails.get(me.userId(), id);
         return new MailText(mail.getId(), mail.getSubject(), mail.getTextPreview());
+    }
+
+    /** The original mail in the mail view (change open-files). */
+    @GetMapping("/inbox/{id}/original")
+    MailView original(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
+        return MailView.parse(mails.original(me.userId(), id));
+    }
+
+    @GetMapping("/inbox/{id}/original/attachments/{index}")
+    ResponseEntity<byte[]> originalAttachment(@PathVariable Long id, @PathVariable int index,
+            @RequestParam(defaultValue = "false") boolean inline, @AuthenticationPrincipal LogisPrincipal me) {
+        var file = MailView.attachment(mails.original(me.userId(), id), index)
+                .orElseThrow(() -> ApiException.notFound(MailService.NOT_FOUND));
+        return MailFiles.response(file, inline);
+    }
+
+    @GetMapping("/inbox/{id}/original.eml")
+    ResponseEntity<byte[]> originalFile(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
+        var raw = mails.original(me.userId(), id);
+        return MailFiles.response(emlName(mails.get(me.userId(), id).getSubject(), id), "message/rfc822", raw, false);
+    }
+
+    /** The subject as file name without characters file systems reject, else "E-Mail <id>". */
+    static String emlName(String subject, Long id) {
+        var name = subject == null ? "" : subject.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").strip();
+        if (name.length() > 100) {
+            name = name.substring(0, 100).strip();
+        }
+        return (name.isEmpty() ? "E-Mail " + id : name) + ".eml";
     }
 
     @PostMapping("/inbox/{id}/retry")

@@ -57,7 +57,7 @@ class TenancyDocumentCategoriesTest extends LongTermRentalTest {
     }
 
     @Test
-    void imagesInlineForPreviewsOtherFilesAsAttachment() throws Exception {
+    void imagesAndPdfsInlineOnRequestOtherwiseAttachment() throws Exception {
         var anna = actor();
         var house = rentalHouse(anna);
         var tenancy = tenancy(anna, house[1], LocalDate.of(2027, 1, 1), null);
@@ -67,8 +67,9 @@ class TenancyDocumentCategoriesTest extends LongTermRentalTest {
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("inline")));
         mvc.perform(get("/api/documents/" + photo).session(anna.session()))
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
+        // PDFs open in the browser too (change open-files).
         mvc.perform(get("/api/documents/" + pdf + "?inline=true").session(anna.session()))
-                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("inline")));
     }
 
     @Test

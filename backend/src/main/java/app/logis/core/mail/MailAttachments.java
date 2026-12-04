@@ -24,8 +24,15 @@ public final class MailAttachments {
     private static final Session SESSION = Session.getInstance(new Properties());
     private static final byte[] PDF_SIGNATURE = "%PDF-".getBytes(StandardCharsets.US_ASCII);
 
-    /** An attachment with the file name the mail gives, which may be {@code null}. */
-    public record Attachment(String fileName, byte[] content) {
+    /**
+     * An attachment with the file name the mail gives, which may be {@code null}, and its Content-ID without angle
+     * brackets, {@code null} if it has none (images embedded in an HTML body have one).
+     */
+    public record Attachment(String fileName, byte[] content, String contentId) {
+
+        public Attachment(String fileName, byte[] content) {
+            this(fileName, content, null);
+        }
 
         /** Whether the content is a PDF by its signature, whatever its name or declared type. */
         public boolean isPdf() {
@@ -48,6 +55,15 @@ public final class MailAttachments {
         } catch (java.io.UnsupportedEncodingException e) {
             return name;
         }
+    }
+
+    private static String contentId(Part part) throws MessagingException {
+        var ids = part.getHeader("Content-ID");
+        if (ids == null || ids.length == 0 || ids[0].isBlank()) {
+            return null;
+        }
+        var id = ids[0].trim();
+        return id.startsWith("<") && id.endsWith(">") ? id.substring(1, id.length() - 1) : id;
     }
 
     /** All attachments in order of appearance; empty for an unreadable mail. */
@@ -82,7 +98,7 @@ public final class MailAttachments {
             return;
         }
         try (var in = part.getInputStream()) {
-            found.add(new Attachment(fileName(part), in.readAllBytes()));
+            found.add(new Attachment(fileName(part), in.readAllBytes(), contentId(part)));
         }
     }
 }

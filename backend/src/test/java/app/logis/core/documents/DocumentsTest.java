@@ -87,6 +87,34 @@ class DocumentsTest extends IntegrationTest {
     }
 
     @Test
+    void pdfsAndImagesInlineOnRequest() throws Exception {
+        var session = login(createUser(Role.USER, true));
+        var owner = owner(1);
+        var pdf = id(upload(session, "test.stub", owner, "Mietvertrag.pdf", PDF));
+        var heic = new byte[16];
+        System.arraycopy("ftypheic".getBytes(StandardCharsets.US_ASCII), 0, heic, 4, 8);
+        var photo = id(upload(session, "test.stub", owner, "IMG_0001.HEIC", heic));
+        var mail = documents.store("test.stub", owner, "Buchung.eml", "message/rfc822",
+                "From: a@example.org\r\n\r\nx".getBytes(StandardCharsets.US_ASCII));
+
+        getWith("/api/documents/" + pdf + "?inline=true", session)
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", containsString("inline")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+        getWith("/api/documents/" + photo + "?inline=true", session)
+                .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        getWith("/api/documents/" + mail + "?inline=true", session)
+                .andExpect(header().string("Content-Disposition", containsString("attachment")));
+
+        var stranger = login(createUser(Role.USER, true));
+        var hidden = documents.store("test.stub", owner(3), "x.pdf", "application/pdf", PDF);
+        getWith("/api/documents/" + hidden + "?inline=true", stranger)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Dokument nicht gefunden"));
+    }
+
+    @Test
     void recognisesImagesBySignature() throws Exception {
         var session = login(createUser(Role.USER, true));
         upload(session, "test.stub", owner(1), "foto.bild", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00})
@@ -105,11 +133,11 @@ class DocumentsTest extends IntegrationTest {
         var large = Arrays.copyOf(PDF, 12 * 1024 * 1024);
         upload(session, "test.stub", owner(1), "gross.pdf", large)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Nur PDF- oder Bilddateien bis 10 MB"));
+                .andExpect(jsonPath("$.detail").value("Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB"));
         // A Word file (ZIP signature) renamed to .pdf.
         upload(session, "test.stub", owner(1), "brief.pdf", new byte[] {'P', 'K', 3, 4, 20, 0})
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Nur PDF- oder Bilddateien bis 10 MB"));
+                .andExpect(jsonPath("$.detail").value("Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB"));
     }
 
     @Test
@@ -148,20 +176,88 @@ class DocumentsTest extends IntegrationTest {
     }
 
     @Test
-    void serverStoredMailCanBeDownloadedButNotUploaded() throws Exception {
+    void serverStoredMailCanBeDownloaded() throws Exception {
         var session = login(createUser(Role.USER, true));
         var owner = owner(1);
-        var eml = "From: a@example.org\r\nSubject: Test\r\n\r\nHallo".getBytes(StandardCharsets.US_ASCII);
+        var eml = MAIL;
         var id = documents.store("test.stub", owner, "Buchung 1.eml", "message/rfc822", eml);
         getWith("/api/documents/" + id, session)
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("message/rfc822"))
                 .andExpect(content().bytes(eml));
-        upload(session, "test.stub", owner, "Buchung 1.eml", eml)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Nur PDF- oder Bilddateien bis 10 MB"));
         org.assertj.core.api.Assertions.assertThatThrownBy(
                 () -> documents.store("test.stub", owner, "x.exe", "application/octet-stream", eml))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    static final byte[] MAIL = ("From: Erika Musterfrau <erika@example.org>\r\nTo: info@example.org\r\n"
+            + "Subject: Kündigung\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nHallo,\r\nich kündige.\r\n")
+            .getBytes(StandardCharsets.UTF_8);
+
+    @Test
+    void mailsCanBeUploaded() throws Exception {
+        var session = login(createUser(Role.USER, true));
+        var owner = owner(1);
+        upload(session, "test.stub", owner, "Kuendigung.eml", MAIL)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fileName").value("Kuendigung.eml"))
+                .andExpect(jsonPath("$.contentType").value("message/rfc822"));
+        upload(session, "test.stub", owner, "Brief.eml", new byte[] {'P', 'K', 3, 4, 20, 0})
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB"));
+    }
+
+    static final byte[] MAIL_WITH_ATTACHMENTS = String.join("\r\n",
+            "From: Erika Musterfrau <erika@example.org>", "To: info@example.org", "Subject: Rechnung",
+            "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=\"b1\"", "",
+            "--b1", "Content-Type: text/html; charset=UTF-8", "",
+            "<p>Anbei die <b>Rechnung</b>.</p><script>alert(1)</script>",
+            "--b1", "Content-Type: application/octet-stream", "Content-Disposition: attachment; filename=\"Rechnung.pdf\"", "",
+            "%PDF-1.7 Test",
+            "--b1", "Content-Type: text/csv", "Content-Disposition: attachment; filename=\"Daten.csv\"", "",
+            "a;b",
+            "--b1--", "").getBytes(StandardCharsets.UTF_8);
+
+    @Test
+    void mailViewAndAttachmentsOfAMailDocument() throws Exception {
+        var session = login(createUser(Role.USER, true));
+        var owner = owner(1);
+        var mail = documents.store("test.stub", owner, "Rechnung.eml", "message/rfc822", MAIL_WITH_ATTACHMENTS);
+        getWith("/api/documents/" + mail + "/mail", session)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readable").value(true))
+                .andExpect(jsonPath("$.from").value("Erika Musterfrau <erika@example.org>"))
+                .andExpect(jsonPath("$.subject").value("Rechnung"))
+                .andExpect(jsonPath("$.html").value(org.hamcrest.Matchers.not(containsString("script"))))
+                .andExpect(jsonPath("$.attachments", hasSize(2)))
+                .andExpect(jsonPath("$.attachments[0].fileName").value("Rechnung.pdf"))
+                .andExpect(jsonPath("$.attachments[0].contentType").value("application/pdf"))
+                .andExpect(jsonPath("$.attachments[0].inline").value(true))
+                .andExpect(jsonPath("$.attachments[1].inline").value(false));
+        getWith("/api/documents/" + mail + "/mail/attachments/0?inline=true", session)
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", containsString("inline")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+        getWith("/api/documents/" + mail + "/mail/attachments/1?inline=true", session)
+                .andExpect(content().contentType("application/octet-stream"))
+                .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        getWith("/api/documents/" + mail + "/mail/attachments/2", session)
+                .andExpect(status().isNotFound());
+
+        var pdf = id(upload(session, "test.stub", owner, "a.pdf", PDF));
+        getWith("/api/documents/" + pdf + "/mail", session)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Dokument nicht gefunden"));
+
+        var broken = documents.store("test.stub", owner, "kaputt.eml", "message/rfc822",
+                "kein Mailinhalt".getBytes(StandardCharsets.UTF_8));
+        getWith("/api/documents/" + broken + "/mail", session)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readable").value(false));
+
+        var hidden = documents.store("test.stub", owner(3), "x.eml", "message/rfc822", MAIL_WITH_ATTACHMENTS);
+        getWith("/api/documents/" + hidden + "/mail", session).andExpect(status().isNotFound());
+        getWith("/api/documents/" + hidden + "/mail/attachments/0", session).andExpect(status().isNotFound());
     }
 }

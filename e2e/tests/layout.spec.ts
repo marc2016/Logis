@@ -135,6 +135,30 @@ test('a booking imported from a mail fits on phone and tablet screens', async ({
   expect(await check(page, `/ferienvermietung/buchungen/${bookingId}`, 'Max Mustermann')).toEqual([])
 })
 
+test('the mail view of an imported booking mail fits on phone and tablet screens', async ({ page, api, user }) => {
+  const home = await holidayHome(api)
+  const address = `${user.username}@example.org`
+  await connectMailbox(api, address)
+  await deliver(address, fewoConfirmation({ to: address, object: home.name, ref: String(Date.now()).slice(-6), arrival: '2030-10-01', departure: '2030-10-05', guest: 'Max Mustermann' }))
+  const [mail] = await fetchMails(api, /Neue Buchung/, 1)
+  await call(api, 'POST', `/api/vacationrental/mail/${mail.id}/assign`, { unitId: home.unitId })
+  const inbox = await call<InboxMail[]>(api, 'GET', '/api/mail/inbox')
+  const bookingId = inbox.find((m) => m.id === mail.id)!.linkId!
+
+  // The mail view of change open-files, opened from the stored mail of the booking.
+  const problems: string[] = []
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/ferienvermietung/buchungen/${bookingId}`)
+    await page.getByRole('button', { name: /\.eml öffnen$/ }).first().click()
+    const dialog = page.getByRole('dialog', { name: /Neue Buchung/ })
+    await expect(dialog.getByTitle('Mailinhalt').or(dialog.getByLabel('Mailinhalt'))).toBeVisible()
+    for (const p of await layoutProblems(page, '[role=dialog]')) problems.push(`mail view at ${width} px: ${p}`)
+    await page.keyboard.press('Escape')
+  }
+  expect(problems).toEqual([])
+})
+
 test('notification settings fit on phone and tablet screens', async ({ page, api, browser, baseURL }) => {
   // With Pushover set up the account page shows the key form and both columns of switches.
   const admin = await adminPage(browser, baseURL!)

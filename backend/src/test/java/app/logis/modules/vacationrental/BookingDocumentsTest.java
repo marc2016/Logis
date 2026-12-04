@@ -41,12 +41,24 @@ class BookingDocumentsTest extends VacationRentalTest {
                 .andExpect(jsonPath("$", hasSize(1)));
         attach(anna.session(), booking, "brief.docx", new byte[] {'P', 'K', 3, 4})
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Nur PDF- oder Bilddateien bis 10 MB"));
+                .andExpect(jsonPath("$.detail").value("Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB"));
+        attach(anna.session(), booking, "gross.pdf", java.util.Arrays.copyOf("%PDF-1.7\n".getBytes(), 12 * 1024 * 1024))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Nur PDF-, Bild- oder E-Mail-Dateien bis 10 MB"));
+        var mail = id(attach(anna.session(), booking, "Anfrage.eml",
+                "From: gast@example.org\r\nSubject: Anfrage\r\n\r\nHallo".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contentType").value("message/rfc822")));
+        getWith("/api/documents/" + mail + "/mail", anna.session()).andExpect(jsonPath("$.subject").value("Anfrage"));
 
         // Viewers see neither the list nor a single document.
         getWith("/api/documents?ownerType=vacationrental.booking&ownerId=" + booking, dieter.session())
                 .andExpect(status().isNotFound());
         getWith("/api/documents/" + doc, dieter.session()).andExpect(status().isNotFound());
+        getWith("/api/documents/" + mail + "/mail", dieter.session()).andExpect(status().isNotFound());
+        getWith("/api/documents/" + mail + "/mail/attachments/0", dieter.session())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Dokument nicht gefunden"));
     }
 
     @Test

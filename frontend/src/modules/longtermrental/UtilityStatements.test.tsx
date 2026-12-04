@@ -109,7 +109,8 @@ describe('Utility statements', () => {
     await user.click(screen.getByRole('button', { name: 'Ja' }))
     await waitFor(() => expect(settled).toBe(true))
     expect(await screen.findByText('abgerechnet am 15.03.2028')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'PDF für Erika Musterfrau' })).toHaveAttribute('href', '/api/documents/77')
+    expect(screen.getByRole('link', { name: 'PDF für Erika Musterfrau' })).toHaveAttribute('href', '/api/documents/77?inline=true')
+    expect(screen.getByRole('link', { name: 'PDF für Erika Musterfrau' })).toHaveAttribute('target', '_blank')
     expect(screen.getByRole('button', { name: 'Stornieren' })).toBeInTheDocument()
   })
 
