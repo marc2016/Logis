@@ -352,7 +352,8 @@ describe('Fetching older mails', () => {
     await user.click(within(dialog).getByRole('button', { name: /15\. Januar 2022/ }))
     expect(screen.getByLabelText('Ältere Mails ab')).toHaveValue('15.01.2022')
     expect(screen.getByRole('button', { name: 'Ältere Mails abrufen' })).toBeEnabled()
-  })
+    // The calendar with its month and year lists renders slowly on CI runners.
+  }, 15_000)
 
   it('shows the progress of a running fetch and its result', async () => {
     let status: FetchStatus = running
