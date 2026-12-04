@@ -13,7 +13,7 @@
 
 ## 3. End-to-end
 
-- [ ] 3.1 `e2e/tests/service-invoices.spec.ts`: an invented invoice mail with PDF through the test mail server, choose the unit and categories, confirm, costs in the finances and on the booking. Row in `e2e/COVERAGE.md`. Verify on desktop and phone.
+- [x] 3.1 `e2e/tests/service-invoices.spec.ts`: an invented invoice mail with PDF through the test mail server, choose the unit and categories, confirm, costs in the finances and on the booking. Row in `e2e/COVERAGE.md`. Verify on desktop and phone.
 
 ## 4. Verification
 
