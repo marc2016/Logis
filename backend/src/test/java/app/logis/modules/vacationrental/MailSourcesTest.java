@@ -285,6 +285,19 @@ class MailSourcesTest extends VacationRentalTest {
     }
 
     @Test
+    void sourceOpensAsItsOriginalMail() throws Exception {
+        var booking = imported();
+        var document = jdbc.queryForObject("SELECT document_id FROM vacationrental.booking_sources "
+                + "WHERE booking_id = ?", Long.class, booking);
+        getWith("/api/vacationrental/bookings/" + booking, anna.session())
+                .andExpect(jsonPath("$.sources[0].documentId").value(document));
+        getWith("/api/documents/" + document + "/mail", anna.session())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readable").value(true))
+                .andExpect(jsonPath("$.subject").value("Neue Buchung für Haus Waldeck - Talstadt"));
+    }
+
+    @Test
     void viewersSeeNoSources() throws Exception {
         var booking = imported();
         var source = sourceId(sources(booking).getFirst());
@@ -296,6 +309,9 @@ class MailSourcesTest extends VacationRentalTest {
                 .andExpect(jsonPath("$.locations").isEmpty());
         getWith("/api/vacationrental/bookings/" + booking + "/sources/" + source, dieter.session())
                 .andExpect(status().isNotFound());
+        var document = jdbc.queryForObject("SELECT document_id FROM vacationrental.booking_sources WHERE id = ?",
+                Long.class, source);
+        getWith("/api/documents/" + document + "/mail", dieter.session()).andExpect(status().isNotFound());
         // A source of another booking is not found through this one.
         var other = booking(anna, unit, "2027-03-01", "2027-03-03");
         getWith("/api/vacationrental/bookings/" + other + "/sources/" + source, anna.session())

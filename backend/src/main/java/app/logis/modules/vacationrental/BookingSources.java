@@ -91,7 +91,7 @@ class BookingSources {
         }
     }
 
-    record SourceRef(Long id, String kind, String label, java.time.Instant receivedAt) {
+    record SourceRef(Long id, Long documentId, String kind, String label, java.time.Instant receivedAt) {
     }
 
     /** A field's location; {@code differs} when the booking's value no longer matches the source. */
@@ -113,7 +113,8 @@ class BookingSources {
     SourcesView view(Booking booking) {
         var id = booking.getId();
         var refs = store.list(id).stream()
-                .map(src -> new SourceRef(src.id(), src.kind(), src.label(), src.receivedAt())).toList();
+                .map(src -> new SourceRef(src.id(), src.documentId(), src.kind(), src.label(), src.receivedAt()))
+                .toList();
         var current = new java.util.LinkedHashMap<String, LocationView>();
         store.locations(id, BookingSourceStore.Scope.CURRENT).forEach((field, l) -> current.put(field.key(),
                 new LocationView(l.sourceId(), l.location().part(), l.location().start(), l.location().end(),

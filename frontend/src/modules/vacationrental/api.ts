@@ -101,6 +101,8 @@ export interface Booking {
 
 export interface SourceRef {
   id: number
+  /** The mail document the source was read from (change booking-source-original). */
+  documentId: number
   kind: 'MAIL' | string
   label: string
   receivedAt: string | null

@@ -35,8 +35,8 @@ const imported = booking({
   reviewState: 'CHANGE',
   proposal: { type: 'CHANGE', arrival: null, departure: '2026-11-09', adults: null, children: null, pets: null, expectedRent: null, guest: null },
   sources: [
-    { id: 1, kind: 'MAIL', label: 'Fewo & Meer Buchungsbestätigung', receivedAt: '2026-11-06T11:15:00Z' },
-    { id: 2, kind: 'MAIL', label: 'Fewo & Meer Änderung', receivedAt: '2026-11-07T09:00:00Z' },
+    { id: 1, documentId: 41, kind: 'MAIL', label: 'Fewo & Meer Buchungsbestätigung', receivedAt: '2026-11-06T11:15:00Z' },
+    { id: 2, documentId: 42, kind: 'MAIL', label: 'Fewo & Meer Änderung', receivedAt: '2026-11-07T09:00:00Z' },
   ],
   locations: {
     externalRef: at(1, TEXT, '250905', '250905'),
@@ -91,6 +91,36 @@ describe('Booking page', () => {
     await user.click(within(panel).getByText('Erika Musterfrau'))
     expect(screen.getByLabelText('Name')).toHaveFocus()
     expect(activeMark()).toHaveTextContent('Erika Musterfrau')
+  })
+
+  it('opens the original mail of the selected source', async () => {
+    const mail = (subject: string) => ({
+      body: { readable: true, from: 'Fewo & Meer <buchung@example.org>', to: ['anna@example.org'], cc: [], date: '2026-11-06T11:15:00Z', subject, html: null, text: TEXT, forwarded: null, attachments: [] },
+    })
+    mockApi({
+      ...api(),
+      'GET /api/documents/41/mail': mail(SUBJECT),
+      'GET /api/documents/42/mail': mail('Änderung Ihrer Buchung 250905'),
+    })
+    renderApp('/ferienvermietung/buchungen/500')
+    const user = userEvent.setup()
+    const panel = await screen.findByRole('region', { name: 'Quelle' })
+
+    // The newest source is selected: its own mail opens.
+    await user.click(within(panel).getByRole('button', { name: 'Original öffnen' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Änderung Ihrer Buchung 250905' })
+    expect(within(dialog).getByRole('link', { name: 'Als .eml herunterladen' })).toHaveAttribute('href', '/api/documents/42')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(within(panel).getByRole('tab', { name: /Buchungsbestätigung/ }))
+    await user.click(within(panel).getByRole('button', { name: 'Original öffnen' }))
+    dialog = await screen.findByRole('dialog', { name: SUBJECT })
+    expect(await within(dialog).findByText('Fewo & Meer <buchung@example.org>')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Als .eml herunterladen' })).toHaveAttribute('href', '/api/documents/41')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(within(panel).getByRole('tab', { name: /Buchungsbestätigung/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('marks a value edited by hand with the value from the mail', async () => {

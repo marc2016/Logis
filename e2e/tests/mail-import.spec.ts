@@ -48,6 +48,12 @@ test('import a booking from a forwarded agency mail and confirm it', async ({ pa
   const sourceTab = page.getByRole('tab', { name: 'Quelle' })
   if (await sourceTab.isVisible()) await sourceTab.click()
   await expect(page.locator('mark[data-active="true"]')).toHaveText('Lena Testgast')
+  // The source opens as the original mail.
+  await page.getByRole('region', { name: 'Quelle' }).getByRole('button', { name: 'Original öffnen' }).click()
+  const original = page.getByRole('dialog', { name: `Neue Buchung für ${home.name} - Talstadt` })
+  await expect(original).toContainText('buchung@fewoundmeer.de')
+  await page.keyboard.press('Escape')
+  await expect(original).toBeHidden()
   await page.getByRole('button', { name: 'Bestätigen' }).click()
   await expect(page.getByText('Aus E-Mail übernommen – bitte prüfen')).toBeHidden()
 

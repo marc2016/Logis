@@ -112,8 +112,8 @@ describe('Review of imported bookings', () => {
       reviewState: 'NEW',
       proposal: { type: 'CANCELLATION', arrival: null, departure: null, adults: null, children: null, pets: null, expectedRent: null, guest: null },
       sources: [
-        { id: 1, kind: 'MAIL', label: 'Fewo & Meer Stornierung', receivedAt: '2026-11-05T17:00:00Z' },
-        { id: 2, kind: 'MAIL', label: 'Fewo & Meer Last-Minute', receivedAt: '2026-11-06T11:20:00Z' },
+        { id: 1, documentId: 61, kind: 'MAIL', label: 'Fewo & Meer Stornierung', receivedAt: '2026-11-05T17:00:00Z' },
+        { id: 2, documentId: 62, kind: 'MAIL', label: 'Fewo & Meer Last-Minute', receivedAt: '2026-11-06T11:20:00Z' },
       ],
     })
   const sourceTexts = {

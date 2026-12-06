@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MailIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { MailViewDialog } from '@/components/mail/MailView'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/core/ledger/transactions/format'
@@ -64,6 +66,7 @@ function Marked({ text, marks, active, onMarkClick }: { text: string; marks: Mar
 export function SourcePanel({ bookingId, sources, locations, proposalLocations, sourceId, onSourceChange, active, onMarkClick }: Props) {
   const current = sources.find((s) => s.id === sourceId) ?? sources[sources.length - 1] ?? null
   const { data: source, isLoading } = useBookingSource(bookingId, current?.id ?? null)
+  const [original, setOriginal] = useState<SourceRef | null>(null)
 
   if (!current) {
     return <p className="text-sm text-muted-foreground">Keine Quelle – die Buchung wurde von Hand erfasst.</p>
@@ -100,7 +103,12 @@ export function SourcePanel({ bookingId, sources, locations, proposalLocations, 
         <header className="space-y-1 border-b px-4 py-3 text-sm">
           <div className="flex items-center gap-2 font-medium">
             <MailIcon className="size-4 text-muted-foreground" />
-            {current.label}
+            <span className="min-w-0 flex-1">{current.label}</span>
+            {current.kind === 'MAIL' && (
+              <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(current)}>
+                Original öffnen
+              </Button>
+            )}
           </div>
           {source && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs text-muted-foreground">
@@ -137,6 +145,15 @@ export function SourcePanel({ bookingId, sources, locations, proposalLocations, 
           )}
         </div>
       </article>
+      {original && (
+        <MailViewDialog
+          url={`/api/documents/${original.documentId}/mail`}
+          attachmentsUrl={`/api/documents/${original.documentId}/mail/attachments`}
+          downloadUrl={`/api/documents/${original.documentId}`}
+          fallbackTitle={original.label}
+          onClose={() => setOriginal(null)}
+        />
+      )}
     </section>
   )
 }
