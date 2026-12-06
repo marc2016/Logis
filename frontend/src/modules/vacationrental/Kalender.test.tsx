@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { authenticated, mockApi, renderApp, vacationRentalActive, type MockResponse } from '@/test/renderApp'
 import { categories } from '@/core/ledger/fixtures'
-import type { Calendar, CalendarBooking } from './api'
+import type { Calendar, CalendarBooking, RentalUnit } from './api'
 import { booking, calendar, waldeck } from './fixtures'
 
 const base = {
@@ -267,5 +267,141 @@ describe('Calendar by year', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
     expect(await within(monthRow('Dezember 2026')).findByRole('button', { name: 'Neuer Gast, Geplant' })).toBeInTheDocument()
     expect(yearRequests).toBe(2)
+  })
+})
+
+describe('Picking an owner use in the calendar', () => {
+  const fewo = { id: 3, name: 'Fewo & Meer', archived: false }
+  const request = {
+    agency: { id: 3, name: 'Fewo & Meer', contactEmail: 'eigentuemer@fewo.example.org' },
+    subject: 'Eigentümerblockung Haus Waldeck - Talstadt: 09.06.2027 – 14.06.2027',
+    text: 'Guten Tag,\n\nbitte blockieren Sie das Objekt Haus Waldeck - Talstadt vom 09.06.2027 bis 14.06.2027 (5 Nächte) für eine Eigenbelegung.\n\nVielen Dank und freundliche Grüße\nAnna Admin',
+  }
+  const day = (month: string, name: string) => within(monthRow(month)).getByRole('gridcell', { name })
+
+  function api(bookings: CalendarBooking[] = [], unit: RentalUnit = { ...waldeck, managingAgency: fewo }, mail: object = request) {
+    const posted: Record<string, unknown>[] = []
+    mockApi({
+      ...base,
+      ...years(bookings),
+      'GET /api/vacationrental/units': { body: [unit] },
+      'GET /api/vacationrental/agencies': { body: [{ ...fewo, contactEmail: null, version: 0, aliases: [], bookingCount: 1 }] },
+      'GET /api/vacationrental/units/70/owner-labels': { body: [] },
+      'POST /api/vacationrental/bookings': (init) => {
+        posted.push(JSON.parse(String(init?.body)))
+        return { status: 201, body: booking({ id: 9, kind: 'OWNER', arrival: '2027-06-09', departure: '2027-06-14' }) }
+      },
+      'GET /api/vacationrental/bookings/9/block-request': { body: mail },
+    })
+    return posted
+  }
+
+  it('records the picked period with the managing agency and shows the mail to copy', async () => {
+    const posted = api()
+    renderApp('/ferienvermietung/kalender?year=2027')
+    const user = userEvent.setup()
+    // After setup, which installs its own clipboard.
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await waitFor(() => expect(headings()).toHaveLength(14))
+    await user.click(day('Juni 2027', 'Mittwoch, 9. Juni 2027'))
+    expect(screen.getByText('Abreisetag wählen')).toBeInTheDocument()
+    expect(day('Juni 2027', 'Mittwoch, 9. Juni 2027')).toHaveAttribute('data-pick', 'arrival')
+    await user.click(day('Juni 2027', 'Montag, 14. Juni 2027'))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Eigenbelegung eintragen' })
+    expect(within(dialog).queryByRole('group', { name: 'Art der Buchung' })).not.toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByLabelText('Vermittler')).toHaveTextContent('Fewo & Meer'))
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ unitId: 70, kind: 'OWNER', arrival: '2027-06-09', departure: '2027-06-14', agencyId: 3 })
+
+    const mail = await screen.findByRole('region', { name: 'Mail an Verwalter' })
+    expect(within(mail).getByText('Fewo & Meer <eigentuemer@fewo.example.org>')).toBeInTheDocument()
+    expect(within(mail).getByLabelText('Betreff')).toHaveValue(request.subject)
+    const text = within(mail).getByLabelText('Text')
+    expect(text).toHaveValue(request.text)
+    await user.type(text, '{End} (Familie A)')
+    const edited = `${request.text} (Familie A)`
+    const link = within(mail).getByRole('link', { name: 'Im Mailprogramm öffnen' })
+    expect(link.getAttribute('href')).toBe(
+      `mailto:eigentuemer@fewo.example.org?subject=${encodeURIComponent(request.subject)}&body=${encodeURIComponent(edited)}`,
+    )
+    await user.click(within(mail).getByRole('button', { name: 'Text kopieren' }))
+    expect(writeText).toHaveBeenCalledWith(edited)
+    expect(await screen.findByText('Text kopiert.')).toBeInTheDocument()
+  })
+
+  it('starts over on an earlier day and drops the pick with „Abbrechen“ or Escape', async () => {
+    api()
+    renderApp('/ferienvermietung/kalender?year=2027')
+    const user = userEvent.setup()
+    await waitFor(() => expect(headings()).toHaveLength(14))
+    await user.click(day('Juni 2027', 'Montag, 14. Juni 2027'))
+    await user.click(day('Juni 2027', 'Mittwoch, 9. Juni 2027'))
+    expect(day('Juni 2027', 'Mittwoch, 9. Juni 2027')).toHaveAttribute('data-pick', 'arrival')
+    expect(screen.getByText('Abreisetag wählen')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(document.querySelector('[data-pick]')).toBeNull()
+    await user.click(day('Juni 2027', 'Mittwoch, 9. Juni 2027'))
+    await user.keyboard('{Escape}')
+    expect(document.querySelector('[data-pick]')).toBeNull()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('allows the departure day of a stay as arrival and refuses a period over a stay', async () => {
+    api([stay(1, '2027-06-05', '2027-06-09', 'Gast Vorher'), stay(2, '2027-06-11', '2027-06-12', 'Gast Mitte')])
+    renderApp('/ferienvermietung/kalender?year=2027')
+    const user = userEvent.setup()
+    await waitFor(() => expect(headings()).toHaveLength(14))
+    // A night of a stay does not start a pick.
+    await user.click(day('Juni 2027', 'Montag, 7. Juni 2027'))
+    expect(screen.queryByText('Abreisetag wählen')).not.toBeInTheDocument()
+    await user.click(day('Juni 2027', 'Mittwoch, 9. Juni 2027'))
+    await user.click(day('Juni 2027', 'Montag, 14. Juni 2027'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Der Zeitraum überschneidet sich mit einer Buchung')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // Up to the arrival of the next stay is free.
+    await user.click(day('Juni 2027', 'Mittwoch, 9. Juni 2027'))
+    await user.click(day('Juni 2027', 'Freitag, 11. Juni 2027'))
+    expect(await screen.findByRole('dialog', { name: 'Eigenbelegung eintragen' })).toHaveTextContent('09.06.2027 – 11.06.2027')
+  })
+
+  it('picks a period across the month boundary and still opens a stay from its bar', async () => {
+    api([stay(1, '2027-06-05', '2027-06-09', 'Gast Vorher')])
+    const { router } = renderApp('/ferienvermietung/kalender?year=2027')
+    const user = userEvent.setup()
+    await waitFor(() => expect(headings()).toHaveLength(14))
+    await user.click(day('Juni 2027', 'Dienstag, 29. Juni 2027'))
+    await user.click(day('Juli 2027', 'Samstag, 3. Juli 2027'))
+    expect(await screen.findByRole('dialog', { name: 'Eigenbelegung eintragen' })).toHaveTextContent('29.06.2027 – 03.07.2027')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(within(monthRow('Juni 2027')).getByRole('button', { name: 'Gast Vorher, Geplant' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ferienvermietung/buchungen/1'))
+  })
+
+  it('says when the owner use has no managing agency', async () => {
+    api([], waldeck, { agency: null, subject: request.subject, text: request.text })
+    renderApp('/ferienvermietung/kalender?year=2027')
+    const user = userEvent.setup()
+    await waitFor(() => expect(headings()).toHaveLength(14))
+    await user.click(day('Juni 2027', 'Mittwoch, 9. Juni 2027'))
+    await user.click(day('Juni 2027', 'Montag, 14. Juni 2027'))
+    const dialog = await screen.findByRole('dialog', { name: 'Eigenbelegung eintragen' })
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    const mail = await screen.findByRole('region', { name: 'Mail an Verwalter' })
+    expect(within(mail).getByText('Kein Verwalter hinterlegt')).toBeInTheDocument()
+    expect(within(mail).getByRole('button', { name: 'Text kopieren' })).toBeInTheDocument()
+  })
+
+  it('offers no pick to a viewer', async () => {
+    api([], { ...waldeck, myRole: 'VIEWER' })
+    renderApp('/ferienvermietung/kalender?year=2027')
+    const user = userEvent.setup()
+    await waitFor(() => expect(headings()).toHaveLength(14))
+    await user.click(day('Juni 2027', 'Mittwoch, 9. Juni 2027'))
+    expect(document.querySelector('[data-pick]')).toBeNull()
+    expect(screen.queryByText(/Anreisetag/)).not.toBeInTheDocument()
   })
 })

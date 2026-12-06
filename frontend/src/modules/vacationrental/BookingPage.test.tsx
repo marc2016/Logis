@@ -223,6 +223,38 @@ describe('Booking page', () => {
     expect(within(dialog).getByRole('link', { name: 'Als .eml herunterladen' })).toHaveAttribute('href', '/api/documents/42')
   })
 
+  it('offers the mail to the managing agency on the page of an owner use', async () => {
+    const owner = booking({ kind: 'OWNER', guest: null, sources: [], locations: {}, proposalLocations: {}, agency: { id: 5, name: 'VVV Talstadt', archived: false } })
+    mockApi({
+      ...base,
+      'GET /api/vacationrental/bookings/500': { body: owner },
+      'GET /api/vacationrental/bookings/500/block-request': {
+        body: { agency: { id: 5, name: 'VVV Talstadt', contactEmail: null }, subject: 'Eigentümerblockung Haus Waldeck: 09.06.2027 – 14.06.2027', text: 'Guten Tag,' },
+      },
+    })
+    renderApp('/ferienvermietung/buchungen/500')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Mail an Verwalter' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Mail an Verwalter' })
+    expect(await within(dialog).findByText('Keine Kontaktadresse für VVV Talstadt')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Betreff')).toHaveValue('Eigentümerblockung Haus Waldeck: 09.06.2027 – 14.06.2027')
+    expect(within(dialog).getByRole('button', { name: 'Text kopieren' })).toBeInTheDocument()
+  })
+
+  it('offers no mail to the agency for a guest booking', async () => {
+    mockApi(api())
+    renderApp('/ferienvermietung/buchungen/500')
+    expect(await screen.findByRole('heading', { name: 'Erika Muster-Frau' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mail an Verwalter' })).not.toBeInTheDocument()
+  })
+
+  it('offers no mail to the agency to a viewer of an owner use', async () => {
+    mockApi({ ...base, 'GET /api/vacationrental/bookings/500': { body: booking({ kind: 'OWNER', guest: null, canEdit: false }) } })
+    renderApp('/ferienvermietung/buchungen/500')
+    expect(await screen.findByRole('heading', { name: 'Eigenbelegung' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mail an Verwalter' })).not.toBeInTheDocument()
+  })
+
   it('links a settled booking to its statement and back', async () => {
     mockApi({
       ...api(booking({ status: 'SETTLED', statementId: 900 })),

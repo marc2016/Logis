@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowLeftIcon } from 'lucide-react'
+import { ArrowLeftIcon, MailIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -16,6 +16,7 @@ import { Money } from '@/components/Money'
 import { ApiError, api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/core/ledger/transactions/format'
+import { BlockRequestDialog } from '../OwnerUseDialog'
 import { BookingForm } from '../BookingForm'
 import { ReviewPanel } from '../ReviewPanel'
 import { ReviewBar } from '../ReviewBar'
@@ -120,6 +121,7 @@ export function BookingPage() {
   const filters = queueParams(params)
   const queue = useReviewQueue(filters, reviewing)
   const [dirty, setDirty] = useState(false)
+  const [mailing, setMailing] = useState(false)
   // „Kompakt“ or „Alle Angaben“, remembered for the user on every device (spec bookings, „Compact view“).
   const [view, setView] = usePreference<'full' | 'compact'>('vacationrental.bookingView', 'full')
   const [leaveTo, setLeaveTo] = useState<string | null>(null)
@@ -246,6 +248,12 @@ export function BookingPage() {
         <>
           <Separator />
           <div className="flex flex-wrap gap-2">
+            {booking.kind === 'OWNER' && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setMailing(true)}>
+                <MailIcon />
+                Mail an Verwalter
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -280,6 +288,7 @@ export function BookingPage() {
               </ConfirmButton>
             )}
           </div>
+          {mailing && <BlockRequestDialog bookingId={booking.id} onClose={() => setMailing(false)} />}
         </>
       )}
     </div>

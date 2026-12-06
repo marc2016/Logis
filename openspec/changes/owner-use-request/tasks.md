@@ -13,9 +13,9 @@
 
 ## 3. Picking in the calendar
 
-- [ ] 3.1 Add `managingAgency` to the unit type, optional defaults (kind locked to owner use, arrival, departure, agency) to `BookingForm`, and the `pick` mode to `CalendarGrid` with state in `KalenderPage` (design D5); verify in `Kalender.test.tsx`: two taps open the dialog with the period, start over on an earlier day, cancel with „Abbrechen“ and Escape, changeover day allowed, overlap refused with „Der Zeitraum überschneidet sich mit einer Buchung“, across the month boundary, no pick for a `VIEWER`, bars still open the booking
-- [ ] 3.2 Add `OwnerUseDialog` with the save step and `BlockRequestMail` (design D6); verify in `Kalender.test.tsx` that saving shows recipient, subject and text, editing changes the `mailto:` link, „Text kopieren“ writes the edited text to the clipboard and confirms „Text kopiert“, and the hints „Kein Verwalter hinterlegt“ and „Keine Kontaktadresse für VVV Talstadt“ appear
-- [ ] 3.3 Offer „Mail an Verwalter“ on the page of an owner use for editors; verify in `BookingPage.test.tsx` (shown for an owner use, not for a guest booking or a `VIEWER`); run `npm run lint` and `npm run build`
+- [x] 3.1 Add `managingAgency` to the unit type, optional defaults (kind locked to owner use, arrival, departure, agency) to `BookingForm`, and the `pick` mode to `CalendarGrid` with state in `KalenderPage` (design D5); verify in `Kalender.test.tsx`: two taps open the dialog with the period, start over on an earlier day, cancel with „Abbrechen“ and Escape, changeover day allowed, overlap refused with „Der Zeitraum überschneidet sich mit einer Buchung“, across the month boundary, no pick for a `VIEWER`, bars still open the booking
+- [x] 3.2 Add `OwnerUseDialog` with the save step and `BlockRequestMail` (design D6); verify in `Kalender.test.tsx` that saving shows recipient, subject and text, editing changes the `mailto:` link, „Text kopieren“ writes the edited text to the clipboard and confirms „Text kopiert“, and the hints „Kein Verwalter hinterlegt“ and „Keine Kontaktadresse für VVV Talstadt“ appear
+- [x] 3.3 Offer „Mail an Verwalter“ on the page of an owner use for editors; verify in `BookingPage.test.tsx` (shown for an owner use, not for a guest booking or a `VIEWER`); run `npm run lint` and `npm run build`
 
 ## 4. End-to-end
 

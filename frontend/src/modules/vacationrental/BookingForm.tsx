@@ -60,6 +60,10 @@ interface Props {
   onDirtyChange?: (dirty: boolean) => void
   /** Only dates, persons and rent, plus every field that differs from its document (spec bookings, „Compact view“). */
   compact?: boolean
+  /** Values for a new booking, e.g. a period picked in the calendar (change owner-use-request). */
+  defaults?: { kind?: BookingKind; arrival?: string; departure?: string }
+  /** Hides the choice between guest booking and owner use for a new booking. */
+  lockKind?: boolean
 }
 
 /** The fields of the compact view (design D4 of booking-compact-view). */
@@ -125,22 +129,24 @@ function Field({ field, label, htmlFor, className, children, location, active, o
 }
 
 /** The booking's fields; used by the booking page and the dialog for a new booking. */
-export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved, onCancel, locations = {}, activeField, onFieldFocus, onDirtyChange, compact = false }: Props) {
+export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved, onCancel, locations = {}, activeField, onFieldFocus, onDirtyChange, compact = false, defaults, lockKind = false }: Props) {
   const { data: units = [] } = useRentalUnits()
   const isNew = booking === null
   const canEdit = isNew || booking.canEdit
   const selectable = units.filter((u) => !u.archived && (u.myRole === 'EDITOR' || u.myRole === 'OWNER'))
   const preset = defaultUnitId ?? selectable.find((u) => defaultPropertyId === undefined || u.propertyId === defaultPropertyId)?.id
 
-  const [kind, setKind] = useState<BookingKind>(booking?.kind ?? 'GUEST')
+  const [kind, setKind] = useState<BookingKind>(booking?.kind ?? defaults?.kind ?? 'GUEST')
   const owner = kind === 'OWNER'
   const [unitId, setUnitId] = useState<string>(String(booking?.unit.id ?? preset ?? ''))
-  const [arrival, setArrival] = useState(booking?.arrival ?? todayIso())
-  const [departure, setDeparture] = useState(booking?.departure ?? addDays(todayIso(), 1))
+  const [arrival, setArrival] = useState(booking?.arrival ?? defaults?.arrival ?? todayIso())
+  const [departure, setDeparture] = useState(booking?.departure ?? defaults?.departure ?? addDays(todayIso(), 1))
   const [externalRef, setExternalRef] = useState(booking?.externalRef ?? '')
   const [adults, setAdults] = useState(String(booking?.adults ?? 2))
   const [children, setChildren] = useState(String(booking?.children ?? 0))
   const [agency, setAgency] = useState<AgencyRef | null>(booking?.agency ?? null)
+  // A new owner use starts with the unit's managing agency until the user picks one (change owner-use-request).
+  const [agencyChosen, setAgencyChosen] = useState(false)
   const [pets, setPets] = useState(String(booking?.pets ?? 0))
   const [rent, setRent] = useState(booking?.expectedRent ? toInputValue(booking.expectedRent) : '')
   const [guest, setGuest] = useState<Guest>(booking?.guest ?? EMPTY_GUEST)
@@ -161,6 +167,9 @@ export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved
 
   // A unit chosen before the units loaded may be missing from the editable list.
   if (!unitId && preset) setUnitId(String(preset))
+
+  const managingAgency = owner ? (units.find((u) => String(u.id) === unitId)?.managingAgency ?? null) : null
+  if (isNew && !agencyChosen && (agency?.id ?? null) !== (managingAgency?.id ?? null)) setAgency(managingAgency)
 
   const save = useMutation({
     mutationFn: async (expectedRent: string | null): Promise<SaveResult> => {
@@ -237,7 +246,7 @@ export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved
     <form onSubmit={submit} onFocus={focused} className="space-y-4" aria-label={isNew ? 'Buchung erfassen' : 'Buchung'}>
       <fieldset disabled={!canEdit} className="space-y-4">
         <legend className="sr-only">Aufenthalt</legend>
-        {isNew && !compact && (
+        {isNew && !compact && !lockKind && (
           <ToggleGroup type="single" variant="outline" value={kind} onValueChange={(v) => v && setKind(v as BookingKind)} aria-label="Art der Buchung">
             {(['GUEST', 'OWNER'] as const).map((k) => (
               <ToggleGroupItem key={k} value={k}>
@@ -277,7 +286,16 @@ export function BookingForm({ booking, defaultUnitId, defaultPropertyId, onSaved
           )}
           {shown('agency') && (
             <Field {...at('agency')} field="agency" label="Vermittler" htmlFor="bk-agency">
-              <AgencyPicker id="bk-agency" value={agency} onChange={setAgency} disabled={!canEdit} onError={setError} />
+              <AgencyPicker
+                id="bk-agency"
+                value={agency}
+                onChange={(a) => {
+                  setAgencyChosen(true)
+                  setAgency(a)
+                }}
+                disabled={!canEdit}
+                onError={setError}
+              />
             </Field>
           )}
           {!owner && (

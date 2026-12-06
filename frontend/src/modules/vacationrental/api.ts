@@ -143,6 +143,8 @@ export interface RentalUnit {
   propertyMultiUnit: boolean
   archived: boolean
   myRole: ShareRole
+  /** Agency of the unit's latest owner use with one, preset for new owner uses (change owner-use-request). */
+  managingAgency?: AgencyRef | null
 }
 
 export interface StatementLine {

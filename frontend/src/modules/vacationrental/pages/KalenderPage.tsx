@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { CalendarPlusIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { todayIso } from '@/core/ledger/transactions/format'
 import { BookingDialog } from '../BookingDialog'
 import { backTo, bookingPath } from '../BookingPage.paths'
 import { CalendarGrid } from '../CalendarGrid'
+import { OwnerUseDialog } from '../OwnerUseDialog'
 import { monthRange } from '../calendar'
 import { IdSelect } from '../RentalFilters'
 import { SubscriptionDialog } from '../SubscriptionDialog'
@@ -18,6 +19,24 @@ function yearFrom(params: URLSearchParams, currentYear: number) {
   const year = Number(raw)
   return Number.isInteger(year) && year >= 1900 && year <= 2999 ? year : currentYear
 }
+
+function nextDay(day: string) {
+  const d = new Date(`${day}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Every day on which a stay that is not cancelled spends the night. */
+function occupiedNights(bookings: { arrival: string; departure: string; status: string }[]) {
+  const nights = new Set<string>()
+  for (const b of bookings) {
+    if (b.status === 'CANCELLED') continue
+    for (let d = b.arrival; d < b.departure; d = nextDay(d)) nights.add(d)
+  }
+  return nights
+}
+
+const OVERLAP = 'Der Zeitraum überschneidet sich mit einer Buchung'
 
 /** One unit, one row per month of a year plus its neighbouring months, paged by year. */
 export function KalenderPage() {
@@ -40,7 +59,44 @@ export function KalenderPage() {
   const [subscribing, setSubscribing] = useState(false)
   const canRecord = !!unit && !unit.archived && unit.myRole !== 'VIEWER'
   const data = calendar.data
-  const bookings = data?.units.find((u) => u.id === unit?.id)?.bookings ?? []
+  const bookings = useMemo(() => data?.units.find((u) => u.id === unit?.id)?.bookings ?? [], [data, unit?.id])
+  const occupied = useMemo(() => occupiedNights(bookings), [bookings])
+  // Picking an owner use: first tap the arrival day, then the departure day (change owner-use-request).
+  const [arrival, setArrival] = useState<string | null>(null)
+  const [hover, setHover] = useState<string | null>(null)
+  const [pickError, setPickError] = useState<string | null>(null)
+  const [picked, setPicked] = useState<{ unitId: number; arrival: string; departure: string } | null>(null)
+
+  function cancelPick() {
+    setArrival(null)
+    setHover(null)
+  }
+
+  function pickDay(day: string) {
+    setPickError(null)
+    if (arrival === null || day <= arrival) {
+      if (occupied.has(day)) return
+      setArrival(day)
+      setHover(null)
+      return
+    }
+    for (let d = arrival; d < day; d = nextDay(d)) {
+      if (occupied.has(d)) {
+        setPickError(OVERLAP)
+        cancelPick()
+        return
+      }
+    }
+    setPicked({ unitId: unit!.id, arrival, departure: day })
+    cancelPick()
+  }
+
+  useEffect(() => {
+    if (arrival === null) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancelPick()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [arrival])
 
   function update(changes: Record<string, string | number | undefined>) {
     const next = new URLSearchParams(params)
@@ -112,6 +168,24 @@ export function KalenderPage() {
             </span>
           </p>
 
+          {canRecord && data && (
+            <div className="mb-3 flex min-h-9 flex-wrap items-center gap-3 text-sm" aria-live="polite">
+              {arrival ? (
+                <>
+                  <span className="font-medium">Abreisetag wählen</span>
+                  <Button size="sm" variant="outline" onClick={cancelPick}>
+                    Abbrechen
+                  </Button>
+                </>
+              ) : pickError ? (
+                <span role="alert" className="text-destructive">
+                  {pickError}
+                </span>
+              ) : (
+                <span className="text-muted-foreground">Für eine Eigenbelegung auf den Anreisetag und dann auf den Abreisetag tippen.</span>
+              )}
+            </div>
+          )}
           {calendar.isLoading && <p className="text-muted-foreground">Wird geladen …</p>}
           {calendar.isError && <p className="text-destructive">Der Kalender konnte nicht geladen werden.</p>}
           {unit && data && (
@@ -122,6 +196,7 @@ export function KalenderPage() {
               today={today}
               bookings={bookings}
               onOpen={(bookingId) => navigate(bookingPath(bookingId), { state: backTo(location) })}
+              pick={canRecord ? { arrival, hover, occupied, onDay: pickDay, onHover: setHover } : undefined}
             />
           )}
         </>
@@ -129,6 +204,7 @@ export function KalenderPage() {
       {subscribing && unit && (
         <SubscriptionDialog unitId={unit.id} unitName={unitLabel(unit)} onClose={() => setSubscribing(false)} />
       )}
+      {picked && <OwnerUseDialog {...picked} onClose={() => setPicked(null)} />}
       {recording && <BookingDialog defaultUnitId={unit?.id} onClose={() => setRecording(false)} />}
     </>
   )

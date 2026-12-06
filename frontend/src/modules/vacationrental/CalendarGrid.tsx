@@ -37,13 +37,26 @@ interface Props {
   /** Stays of the shown unit over all months. */
   bookings: CalendarBooking[]
   onOpen: (bookingId: number) => void
+  /** Picking a period for an owner use; absent where the user may not record (change owner-use-request). */
+  pick?: PickProps
+}
+
+export interface PickProps {
+  /** The tapped arrival day, or null before the first tap. */
+  arrival: string | null
+  /** The day under the pointer, highlighted from the arrival day on. */
+  hover: string | null
+  /** Days on which a stay spends the night: not pickable as arrival. */
+  occupied: Set<string>
+  onDay: (day: string) => void
+  onHover: (day: string | null) => void
 }
 
 /**
  * One unit over a year: one row per month, one column per day (1 to 31), one bar per stay over its nights.
  * Planned stays are outlined, settled ones filled; the neighbouring months of other years are muted.
  */
-export function CalendarGrid({ months, year, currentMonth, today, bookings, onOpen }: Props) {
+export function CalendarGrid({ months, year, currentMonth, today, bookings, onOpen, pick }: Props) {
   const visible = bookings.filter((b) => b.status !== 'CANCELLED')
   // Fits the width and never scrolls sideways; narrow calendars show less in each day (design of calendar-fit-width).
   return (
@@ -87,19 +100,43 @@ export function CalendarGrid({ months, year, currentMonth, today, bookings, onOp
               </div>
               {Array.from({ length: MAX_DAYS }, (_, i) => {
                 const weekday = i < days ? monthDate(month, i + 1).getUTCDay() : null
-                const isToday = weekday !== null && `${month}-${String(i + 1).padStart(2, '0')}` === today
+                const day = `${month}-${String(i + 1).padStart(2, '0')}`
+                const isToday = weekday !== null && day === today
+                // Before the first tap only free nights start a pick; after it every later day ends it.
+                const pickable = !!pick && weekday !== null && (pick.arrival !== null || !pick.occupied.has(day))
+                const isArrival = !!pick && pick.arrival === day
+                const end = pick?.hover ?? pick?.arrival ?? null
+                const inPick = !!pick?.arrival && weekday !== null && day >= pick.arrival && end !== null && day <= end
                 return (
                   <div
                     key={i}
                     role={weekday === null ? undefined : 'gridcell'}
                     aria-label={weekday === null ? undefined : `${dayLong.format(monthDate(month, i + 1))}${isToday ? ', heute' : ''}`}
                     aria-current={isToday ? 'date' : undefined}
+                    aria-selected={pick && weekday !== null ? inPick : undefined}
                     data-today={isToday ? 'true' : undefined}
+                    data-pick={isArrival ? 'arrival' : inPick ? 'range' : undefined}
+                    tabIndex={pickable ? 0 : undefined}
+                    onClick={pickable ? () => pick.onDay(day) : undefined}
+                    onKeyDown={
+                      pickable
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              pick.onDay(day)
+                            }
+                          }
+                        : undefined
+                    }
+                    onPointerEnter={pickable && pick.arrival ? () => pick.onHover(day) : undefined}
                     className={cn(
                       'flex h-12 min-w-0 flex-col items-center gap-0.5 overflow-hidden border-b border-l pt-0.5 text-[8px] leading-none tracking-[-0.06em] whitespace-nowrap text-muted-foreground @min-[46rem]/calendar:items-start @min-[46rem]/calendar:px-0.5 @min-[46rem]/calendar:text-[10px] @min-[46rem]/calendar:tracking-normal',
                       weekday === null ? 'bg-muted' : (weekday === 0 || weekday === 6) && 'bg-muted/50',
                       // Today in red (change calendar-today-red).
                       isToday && 'ring-2 ring-red-600 ring-inset dark:ring-red-500',
+                      pickable && 'cursor-pointer hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary',
+                      inPick && 'bg-primary/15',
+                      isArrival && 'bg-primary/30 font-semibold text-foreground',
                     )}
                     style={{ gridRow: row, gridColumn: i + 2 }}
                   >

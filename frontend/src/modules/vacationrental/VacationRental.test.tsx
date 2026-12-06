@@ -156,7 +156,7 @@ describe('Agencies on bookings', () => {
     const fetch = mockApi({
       ...base,
       'GET /api/vacationrental/agencies': { body: [agency] },
-      'GET /api/vacationrental/bookings': { body: bookingPage([booking({ agency: { id: 3, name: 'Fewo & Meer', contactEmail: null, archived: false } })]) },
+      'GET /api/vacationrental/bookings': { body: bookingPage([booking({ agency: { id: 3, name: 'Fewo & Meer', archived: false } })]) },
     })
     renderApp('/ferienvermietung/buchungen?agencyId=3')
     expect(await screen.findByRole('cell', { name: 'Fewo & Meer' })).toBeInTheDocument()
