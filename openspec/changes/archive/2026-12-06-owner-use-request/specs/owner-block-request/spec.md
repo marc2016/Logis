@@ -47,7 +47,7 @@ After an owner use is recorded from the calendar, the dialog SHALL show the mail
 
 #### Scenario: Copy the text
 - **WHEN** Anna records an owner use from the calendar and clicks „Text kopieren“
-- **THEN** the clipboard holds the mail text, and the dialog confirms „Text kopiert“
+- **THEN** the clipboard holds the mail text, and the dialog confirms „Text kopiert.“
 
 #### Scenario: Open in the mail program
 - **WHEN** Anna edits the text and clicks „Im Mailprogramm öffnen“
