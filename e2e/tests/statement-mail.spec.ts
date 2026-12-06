@@ -51,7 +51,7 @@ test('a statement mail becomes a statement with its PDF, and its open line is as
 
   // The PDF is one of the statement's documents and opens.
   const documents = page.getByRole('region', { name: 'Dokumente' })
-  const file = documents.getByRole('link', { name: /Abrechnung März 2027\.pdf/ })
+  const file = documents.getByRole('link', { name: 'Abrechnung März 2027.pdf herunterladen' })
   await expect(file).toBeVisible()
   const response = await api.get((await file.getAttribute('href'))!)
   expect(response.headers()['content-type']).toContain('application/pdf')

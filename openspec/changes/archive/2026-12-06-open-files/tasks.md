@@ -31,11 +31,11 @@
 - [x] 6.1 Build the shared `MailView` component and dialog (design D7: header fields, sandboxed `srcdoc` iframe with `sandbox="allow-popups allow-popups-to-escape-sandbox"`, text fallback, attachment list with inline links for PDF/images and download for others, „Die E-Mail konnte nicht gelesen werden.“ with download when unreadable); verify with a vitest test of the rendering, the sandbox attribute and the attachment links
 - [x] 6.2 Open mail documents in the `MailView` dialog from `DocumentList`; verify with a frontend test on booking documents
 - [x] 6.3 Add „Original öffnen“ to `InboxDialog` with the `MailView` dialog and „Als .eml herunterladen“; verify in `Mail.test.tsx`
-- [ ] 6.4 Check the mail view dialog at phone and tablet widths with the layout check in `e2e/tests/layout.spec.ts`
+- [x] 6.4 Check the mail view dialog at phone and tablet widths with the layout check in `e2e/tests/layout.spec.ts`
 
 ## 7. End to end
 
-- [ ] 7.1 Add `e2e/tests/file-viewing.spec.ts` with invented data: open a PDF document in a new tab, upload an `.eml` to a tenancy and read it in the mail view with an embedded image and a PDF attachment, open the original of an inbox mail; verify the suite passes on desktop and phone
+- [x] 7.1 Add `e2e/tests/file-viewing.spec.ts` with invented data: open a PDF document in a new tab, upload an `.eml` to a tenancy and read it in the mail view with an embedded image and a PDF attachment, open the original of an inbox mail; verify the suite passes on desktop and phone
 - [x] 7.2 Add a `file-viewing` row to `e2e/COVERAGE.md` and extend the `bookings` and `mail-inbox` rows; verify every named test file exists
 - [x] 7.3 Run `cd backend && ./mvnw test`, `cd frontend && npm test && npm run lint && npm run build`, and verify that no real mail values are left in the new test files
 

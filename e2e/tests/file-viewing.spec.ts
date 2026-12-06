@@ -59,8 +59,13 @@ test('open a PDF in a new tab, read an uploaded mail with its attachment and the
   const pdf = await page.request.get((await open.getAttribute('href'))!)
   expect(pdf.headers()['content-type']).toBe('application/pdf')
   expect(pdf.headers()['content-disposition']).toContain('inline')
-  const [tab] = await Promise.all([page.context().waitForEvent('page'), open.click()])
-  expect(tab.url()).toContain('?inline=true')
+  // The new tab may not have navigated yet when it opens: wait for its request instead of reading its address.
+  const [tab, request] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.context().waitForEvent('request', (r) => r.url().includes('/api/documents/') && r.url().includes('inline=true')),
+    open.click(),
+  ])
+  expect(request.frame().page()).toBe(tab)
   await tab.close()
 
   // A mail uploaded as a document opens in the mail view.
