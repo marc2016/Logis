@@ -53,6 +53,34 @@ class AgenciesTest extends VacationRentalTest {
     }
 
     @Test
+    void contactAddressIsSetShownAndCleared() throws Exception {
+        var anna = actor();
+        var bert = actor();
+        var id = id(postJson(BASE, Map.of("name", unique("Ferienbüro Süd")), anna.session()));
+        assertThat(find(anna, id).get("contactEmail")).isNull();
+
+        mvc.perform(put(BASE + "/" + id + "/contact").with(csrf()).session(anna.session())
+                        .contentType("application/json").content(json.writeValueAsString(
+                                Map.of("contactEmail", " eigentuemer@fewo.example.org ", "version", version(anna, id)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contactEmail").value("eigentuemer@fewo.example.org"));
+        // The list is shared.
+        assertThat(find(bert, id).get("contactEmail")).isEqualTo("eigentuemer@fewo.example.org");
+
+        mvc.perform(put(BASE + "/" + id + "/contact").with(csrf()).session(bert.session())
+                        .contentType("application/json").content(json.writeValueAsString(
+                                Map.of("contactEmail", "fewo at example", "version", version(bert, id)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Bitte eine gültige E-Mail-Adresse angeben."));
+
+        mvc.perform(put(BASE + "/" + id + "/contact").with(csrf()).session(bert.session())
+                        .contentType("application/json").content(json.writeValueAsString(
+                                Map.of("contactEmail", "", "version", version(bert, id)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contactEmail").doesNotExist());
+    }
+
+    @Test
     void renameKeepsTheOldNameAsMailName() throws Exception {
         var anna = actor();
         var unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();

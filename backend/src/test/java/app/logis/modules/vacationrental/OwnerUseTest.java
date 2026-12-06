@@ -1,13 +1,17 @@
 package app.logis.modules.vacationrental;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -98,5 +102,101 @@ class OwnerUseTest extends VacationRentalTest {
             var feed = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
             assertThat(feed).contains("SUMMARY:Eigenbelegung\r\n").doesNotContain("Erika", "?");
         }
+    }
+
+    private Map<String, Object> ownerUse(Long unitId, String arrival, String departure, Long agencyId) {
+        var body = ownerUse(unitId, arrival, departure);
+        body.put("agencyId", agencyId);
+        return body;
+    }
+
+    private Map<String, Object> unitView(Actor actor, Long unitId) throws Exception {
+        List<Map<String, Object>> units = JsonPath.read(getWith("/api/vacationrental/units", actor.session())
+                .andReturn().getResponse().getContentAsString(), "$");
+        return units.stream().filter(u -> ((Number) u.get("id")).longValue() == unitId).findFirst().orElseThrow();
+    }
+
+    @Test
+    void managingAgencyIsTheAgencyOfTheLatestOwnerUse() throws Exception {
+        var anna = actor();
+        var unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();
+        assertThat(unitView(anna, unit).get("managingAgency")).isNull();
+
+        var fewo = agency(anna, "Fewo & Meer");
+        var vvv = agency(anna, "VVV Talstadt");
+        book(anna, ownerUse(unit, "2027-06-09", "2027-06-14", fewo)).andExpect(status().isCreated());
+        // A later owner use without agency does not change it.
+        book(anna, ownerUse(unit, "2027-08-01", "2027-08-03")).andExpect(status().isCreated());
+        assertThat(((Number) ((Map<?, ?>) unitView(anna, unit).get("managingAgency")).get("id")).longValue())
+                .isEqualTo(fewo);
+
+        // The latest one counts even when cancelled, and guest bookings do not count.
+        var cancelled = id(book(anna, ownerUse(unit, "2027-05-01", "2027-05-03", vvv))
+                .andExpect(status().isCreated()));
+        postJson("/api/vacationrental/bookings/" + cancelled + "/cancel", Map.of(), anna.session())
+                .andExpect(status().isOk());
+        var guest = stay(unit, "2027-09-01", "2027-09-03");
+        guest.put("agencyId", fewo);
+        book(anna, guest).andExpect(status().isCreated());
+        assertThat(((Number) ((Map<?, ?>) unitView(anna, unit).get("managingAgency")).get("id")).longValue())
+                .isEqualTo(vvv);
+    }
+
+    @Test
+    void blockRequestTextNamesTheAgencysPropertyName() throws Exception {
+        var anna = actor();
+        var unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();
+        var fewo = agency(anna, "Fewo & Meer");
+        mvc.perform(put("/api/vacationrental/agencies/" + fewo + "/contact").with(csrf()).session(anna.session())
+                .contentType("application/json").content(json.writeValueAsString(
+                        Map.of("contactEmail", "eigentuemer@fewo.example.org", "version", 0))))
+                .andExpect(status().isOk());
+        jdbc.update("INSERT INTO vacationrental.unit_mappings (owner_user_id, agency_id, property_name, unit_id) "
+                + "VALUES (?, ?, 'Haus Waldeck - Talstadt', ?)", anna.id(), fewo, unit);
+        var id = id(book(anna, ownerUse(unit, "2027-06-09", "2027-06-14", fewo)).andExpect(status().isCreated()));
+
+        getWith("/api/vacationrental/bookings/" + id + "/block-request", anna.session())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agency.id").value(fewo))
+                .andExpect(jsonPath("$.agency.contactEmail").value("eigentuemer@fewo.example.org"))
+                .andExpect(jsonPath("$.subject").value("Eigentümerblockung Haus Waldeck - Talstadt: 09.06.2027 – 14.06.2027"))
+                .andExpect(jsonPath("$.text").value("Guten Tag,\n\n"
+                        + "bitte blockieren Sie das Objekt Haus Waldeck - Talstadt vom 09.06.2027 bis 14.06.2027 "
+                        + "(5 Nächte) für eine Eigenbelegung.\n\n"
+                        + "Vielen Dank und freundliche Grüße\n"
+                        + "Test " + anna.user().username()));
+    }
+
+    @Test
+    void blockRequestWithoutMappingOrAgency() throws Exception {
+        var anna = actor();
+        var unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();
+        var vvv = agency(anna, "VVV Talstadt");
+        var withAgency = id(book(anna, ownerUse(unit, "2027-06-09", "2027-06-10", vvv))
+                .andExpect(status().isCreated()));
+        getWith("/api/vacationrental/bookings/" + withAgency + "/block-request", anna.session())
+                .andExpect(jsonPath("$.agency.contactEmail").doesNotExist())
+                .andExpect(jsonPath("$.subject").value("Eigentümerblockung Haus Waldeck: 09.06.2027 – 10.06.2027"))
+                .andExpect(jsonPath("$.text").value(org.hamcrest.Matchers.containsString("(1 Nacht)")));
+
+        var without = id(book(anna, ownerUse(unit, "2027-07-01", "2027-07-03")).andExpect(status().isCreated()));
+        getWith("/api/vacationrental/bookings/" + without + "/block-request", anna.session())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agency").doesNotExist());
+    }
+
+    @Test
+    void blockRequestOnlyForEditorsAndOwnerUses() throws Exception {
+        var anna = actor();
+        var dieter = actor();
+        var property = singleUnitProperty(anna, "Haus Waldeck");
+        var unit = unitIds(property).getFirst();
+        share(anna, "property", property, dieter, "VIEWER");
+        var id = id(book(anna, ownerUse(unit, "2027-06-09", "2027-06-14")).andExpect(status().isCreated()));
+        getWith("/api/vacationrental/bookings/" + id + "/block-request", dieter.session())
+                .andExpect(status().isNotFound());
+        var guest = booking(anna, unit, "2027-07-01", "2027-07-03");
+        getWith("/api/vacationrental/bookings/" + guest + "/block-request", anna.session())
+                .andExpect(status().isNotFound());
     }
 }

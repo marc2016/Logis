@@ -53,6 +53,9 @@ class AgencyMigrationTest {
                     String.class)).isEqualTo("AIRBNB");
             assertThat(db.queryForObject("SELECT agency_id FROM vacationrental.bookings WHERE external_ref IS NULL",
                     Long.class)).isNull();
+            // Existing agencies have no contact address (change owner-use-request).
+            assertThat(db.queryForObject("SELECT count(*) FROM vacationrental.agencies WHERE contact_email IS NOT NULL",
+                    Long.class)).isZero();
             // Every spelling is a mail name of its agency.
             assertThat(db.queryForList("SELECT al.alias FROM vacationrental.agency_aliases al "
                     + "JOIN vacationrental.agencies a ON a.id = al.agency_id WHERE a.name = 'Fewo & Meer'",

@@ -2,14 +2,14 @@
 
 ## 1. Agency contact address
 
-- [ ] 1.1 Add migration `V20261206.1200__vacationrental_agency_contact_email.sql` (nullable `contact_email VARCHAR(254)`, existing rows untouched), the field on `Agency`, `contactEmail` on `AgencyView` and `PUT /api/vacationrental/agencies/{id}/contact` validated with `EmailAddress.require` (design D4); verify in `AgenciesTest`: set, show, clear, invalid address refused with „Bitte eine gültige E-Mail-Adresse angeben.“, and in `AgencyMigrationTest` that existing agencies keep their data and have no address
-- [ ] 1.2 Edit the contact address per agency on `VermittlerPage` and show it in the list; verify in `Vermittler.test.tsx` (save, clear, error message)
+- [x] 1.1 Add migration `V20261206.1200__vacationrental_agency_contact_email.sql` (nullable `contact_email VARCHAR(254)`, existing rows untouched), the field on `Agency`, `contactEmail` on `AgencyView` and `PUT /api/vacationrental/agencies/{id}/contact` validated with `EmailAddress.require` (design D4); verify in `AgenciesTest`: set, show, clear, invalid address refused with „Bitte eine gültige E-Mail-Adresse angeben.“, and in `AgencyMigrationTest` that existing agencies keep their data and have no address
+- [x] 1.2 Edit the contact address per agency on `VermittlerPage` and show it in the list; verify in `Vermittler.test.tsx` (save, clear, error message)
 
 ## 2. Mail text on the server
 
-- [ ] 2.1 Add `UserContacts.displayName(userId)` to core's public API; verify `ModularityTest` passes
-- [ ] 2.2 Add `managingAgency` to `RentalUnitView` (design D1); verify in `OwnerUseTest`: latest owner use with an agency wins, cancelled ones count, a unit without one has none
-- [ ] 2.3 Add `GET /api/vacationrental/bookings/{id}/block-request` with subject and text as in design D2/D3; verify in `OwnerUseTest`: exact subject and text for 2027-06-09 to 2027-06-14 with a mapped agency name, unit name without mapping, „1 Nacht“, recipient with and without contact address, no agency, 404 for a `VIEWER` and for a guest booking
+- [x] 2.1 Add `UserContacts.ownDisplayName(userId)` to core's public API; verify `ModularityTest` passes
+- [x] 2.2 Add `managingAgency` to `RentalUnitView` (design D1); verify in `OwnerUseTest`: latest owner use with an agency wins, cancelled ones count, a unit without one has none
+- [x] 2.3 Add `GET /api/vacationrental/bookings/{id}/block-request` with subject and text as in design D2/D3; verify in `OwnerUseTest`: exact subject and text for 2027-06-09 to 2027-06-14 with a mapped agency name, unit name without mapping, „1 Nacht“, recipient with and without contact address, no agency, 404 for a `VIEWER` and for a guest booking
 
 ## 3. Picking in the calendar
 

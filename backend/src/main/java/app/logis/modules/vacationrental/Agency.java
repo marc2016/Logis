@@ -27,6 +27,9 @@ class Agency {
     @Column(nullable = false)
     private boolean archived;
 
+    @Column(name = "contact_email", length = 254)
+    private String contactEmail;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -60,6 +63,14 @@ class Agency {
 
     void setArchived(boolean archived) {
         this.archived = archived;
+    }
+
+    String getContactEmail() {
+        return contactEmail;
+    }
+
+    void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
     }
 
     long getVersion() {

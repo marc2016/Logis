@@ -33,12 +33,12 @@ class AgencyController {
     }
 
     /** {@code bookingCount} only counts bookings the user can see. */
-    record AgencyView(Long id, String name, boolean archived, long version, List<AliasView> aliases,
-            long bookingCount) {
+    record AgencyView(Long id, String name, String contactEmail, boolean archived, long version,
+            List<AliasView> aliases, long bookingCount) {
 
         static AgencyView of(AgencyService.AgencyDetails d) {
             var a = d.agency();
-            return new AgencyView(a.getId(), a.getName(), a.isArchived(), a.getVersion(),
+            return new AgencyView(a.getId(), a.getName(), a.getContactEmail(), a.isArchived(), a.getVersion(),
                     d.aliases().stream().map(al -> new AliasView(al.getId(), al.getAlias())).toList(),
                     d.bookingCount());
         }
@@ -48,6 +48,9 @@ class AgencyController {
     }
 
     record RenameRequest(String name, Long version) {
+    }
+
+    record ContactRequest(String contactEmail, Long version) {
     }
 
     record VersionRequest(Long version) {
@@ -74,6 +77,13 @@ class AgencyController {
     AgencyView rename(@PathVariable Long id, @RequestBody RenameRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
         service.rename(id, body.name(), body.version());
+        return view(me, id);
+    }
+
+    @PutMapping("/{id}/contact")
+    AgencyView contact(@PathVariable Long id, @RequestBody ContactRequest body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        service.setContactEmail(id, body.contactEmail(), body.version());
         return view(me, id);
     }
 

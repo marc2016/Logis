@@ -1,5 +1,6 @@
 package app.logis.modules.vacationrental;
 
+import app.logis.core.mail.EmailAddress;
 import app.logis.core.modules.ConditionalOnLogisModule;
 import app.logis.core.web.ApiException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -106,6 +107,14 @@ class AgencyService {
         var agency = agencies.saveAndFlush(new Agency(name, clock.instant()));
         aliases.saveAndFlush(new AgencyAlias(agency.getId(), name));
         return agency;
+    }
+
+    /** Sets or, when blank, clears the contact address for mails from owners (change owner-use-request). */
+    Agency setContactEmail(Long id, String rawEmail, Long version) {
+        var agency = requireCurrent(id, version);
+        agency.setContactEmail(rawEmail == null || rawEmail.isBlank() ? null
+                : EmailAddress.require(rawEmail, EmailAddress.INVALID));
+        return agencies.saveAndFlush(agency);
     }
 
     /** Renaming keeps the previous name as a mail name, so later mails still find the agency. */

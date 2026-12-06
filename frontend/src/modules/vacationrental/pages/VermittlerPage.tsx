@@ -43,6 +43,7 @@ export function VermittlerPage() {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Mail-Namen</TableHead>
+              <TableHead>Kontakt</TableHead>
               <TableHead className="text-right">Buchungen</TableHead>
               <TableHead className="w-12">
                 <span className="sr-only">Aktionen</span>
@@ -52,7 +53,7 @@ export function VermittlerPage() {
           <TableBody>
             {agencies.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
                   {isLoading ? 'Wird geladen …' : 'Noch keine Vermittler.'}
                 </TableCell>
               </TableRow>
@@ -73,6 +74,7 @@ export function VermittlerPage() {
                         ))}
                     </span>
                   </TableCell>
+                  <TableCell className="break-all">{a.contactEmail}</TableCell>
                   <TableCell className="text-right">{a.bookingCount}</TableCell>
                   <TableCell>
                     <Button variant="ghost" size="icon" aria-label={`${a.name} bearbeiten`} onClick={() => setDialog({ agency: a })}>
@@ -145,6 +147,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 
 function EditDialog({ agency, others, onClose }: { agency: Agency; others: Agency[]; onClose: () => void }) {
   const [name, setName] = useState(agency.name)
+  const [contact, setContact] = useState(agency.contactEmail ?? '')
   const [alias, setAlias] = useState('')
   const [target, setTarget] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
@@ -165,6 +168,16 @@ function EditDialog({ agency, others, onClose }: { agency: Agency; others: Agenc
   function rename(e: FormEvent) {
     e.preventDefault()
     call.mutate({ url: `${BASE}/${agency.id}`, method: 'PUT', json: { name, version: agency.version }, done: 'Vermittler umbenannt.' })
+  }
+
+  function saveContact(e: FormEvent) {
+    e.preventDefault()
+    call.mutate({
+      url: `${BASE}/${agency.id}/contact`,
+      method: 'PUT',
+      json: { contactEmail: contact, version: agency.version },
+      done: contact.trim() ? 'Kontaktadresse gespeichert.' : 'Kontaktadresse entfernt.',
+    })
   }
 
   function addAlias(e: FormEvent) {
@@ -196,6 +209,18 @@ function EditDialog({ agency, others, onClose }: { agency: Agency; others: Agenc
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">Der bisherige Name bleibt als Mail-Name erhalten.</p>
+        </form>
+
+        <Separator />
+        <form onSubmit={saveContact} className="space-y-2">
+          <Label htmlFor="ag-contact">Kontaktadresse</Label>
+          <div className="flex gap-2">
+            <Input id="ag-contact" type="text" inputMode="email" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={254} />
+            <Button type="submit" variant="outline" disabled={call.isPending || contact.trim() === (agency.contactEmail ?? '')}>
+              Speichern
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Empfänger für Mails zur Eigenbelegung. Leer lassen, um sie zu entfernen.</p>
         </form>
 
         <Separator />

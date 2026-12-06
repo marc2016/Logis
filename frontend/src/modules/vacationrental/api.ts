@@ -54,6 +54,8 @@ export interface AgencyRef {
 /** An entry of the shared list of agencies; `bookingCount` only counts bookings the user can see. */
 export interface Agency {
   id: number
+  /** Address for mails from owners (change owner-use-request). */
+  contactEmail: string | null
   name: string
   archived: boolean
   version: number

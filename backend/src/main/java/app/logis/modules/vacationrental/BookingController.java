@@ -35,9 +35,11 @@ class BookingController {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final BookingService service;
+    private final OwnerBlockRequests blockRequests;
 
-    BookingController(BookingService service) {
+    BookingController(BookingService service, OwnerBlockRequests blockRequests) {
         this.service = service;
+        this.blockRequests = blockRequests;
     }
 
     /** {@code kind} defaults to a guest booking and cannot change later. */
@@ -117,17 +119,27 @@ class BookingController {
     record BookingPage(List<BookingView> items, int page, int size, long totalItems) {
     }
 
+    /** {@code managingAgency}: the agency of the unit's latest owner use with one (change owner-use-request). */
     record RentalUnitView(Long id, String name, Long propertyId, String propertyName, boolean propertyMultiUnit,
-            boolean archived, ShareRole myRole) {
+            boolean archived, ShareRole myRole, AgencyRef managingAgency) {
     }
 
     @GetMapping("/units")
     List<RentalUnitView> units(@AuthenticationPrincipal LogisPrincipal me) {
-        return service.units(me.userId()).stream()
+        var units = service.units(me.userId());
+        var managing = blockRequests.managingAgencies(units.stream().map(e -> e.getKey().id()).toList());
+        return units.stream()
                 .map(e -> new RentalUnitView(e.getKey().id(), e.getKey().name(), e.getKey().propertyId(),
                         e.getKey().propertyName(), e.getKey().propertyMultiUnit(),
-                        e.getKey().archived() || e.getKey().propertyArchived(), e.getValue()))
+                        e.getKey().archived() || e.getKey().propertyArchived(), e.getValue(),
+                        AgencyRef.of(managing.get(e.getKey().id()))))
                 .toList();
+    }
+
+    /** The mail asking the owner use's agency to block it (change owner-use-request). */
+    @GetMapping("/bookings/{id}/block-request")
+    OwnerBlockRequests.BlockRequest blockRequest(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
+        return blockRequests.request(me.userId(), id);
     }
 
     /** Labels already used by owner uses of the unit, for the label picker. */

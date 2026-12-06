@@ -9,13 +9,14 @@ import { waldeck } from './fixtures'
 const vvv: Agency = {
   id: 5,
   name: 'VVV-Stadt- und Citymarketing Talstadt e.V.',
+  contactEmail: null,
   archived: false,
   version: 2,
   aliases: [{ id: 50, alias: 'VVV-Stadt- und Citymarketing Talstadt e.V.' }],
   bookingCount: 1,
 }
-const holidu: Agency = { id: 6, name: 'Holidu', archived: false, version: 0, aliases: [{ id: 60, alias: 'Holidu' }], bookingCount: 3 }
-const holiduDe: Agency = { id: 7, name: 'holidu.de', archived: false, version: 0, aliases: [{ id: 70, alias: 'holidu.de' }], bookingCount: 1 }
+const holidu: Agency = { id: 6, name: 'Holidu', contactEmail: null, archived: false, version: 0, aliases: [{ id: 60, alias: 'Holidu' }], bookingCount: 3 }
+const holiduDe: Agency = { id: 7, name: 'holidu.de', contactEmail: null, archived: false, version: 0, aliases: [{ id: 70, alias: 'holidu.de' }], bookingCount: 1 }
 
 const base = {
   'GET /api/auth/me': authenticated(),
@@ -44,6 +45,39 @@ describe('Agencies page', () => {
     await user.type(name, 'VVV Talstadt')
     await user.click(within(dialog).getByRole('button', { name: 'Umbenennen' }))
     await waitFor(() => expect(body).toEqual({ name: 'VVV Talstadt', version: 2 }))
+  })
+
+  it('saves, shows and clears the contact address', async () => {
+    const bodies: Record<string, unknown>[] = []
+    let detail: string | null = null
+    mockApi({
+      ...base,
+      'GET /api/vacationrental/agencies': { body: [{ ...holidu, contactEmail: 'eigentuemer@holidu.example.org' }] },
+      'PUT /api/vacationrental/agencies/6/contact': (init) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        if (detail) return { status: 400, body: { detail } }
+        return { body: holidu }
+      },
+    })
+    renderApp('/ferienvermietung/vermittler')
+    const user = userEvent.setup()
+    expect(await screen.findByRole('cell', { name: 'eigentuemer@holidu.example.org' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Holidu bearbeiten' }))
+    const dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByLabelText('Kontaktadresse')
+    expect(field).toHaveValue('eigentuemer@holidu.example.org')
+
+    detail = 'Bitte eine gültige E-Mail-Adresse angeben.'
+    await user.clear(field)
+    await user.type(field, 'holidu at example')
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    expect(await within(dialog).findByText('Bitte eine gültige E-Mail-Adresse angeben.')).toBeInTheDocument()
+
+    detail = null
+    await user.clear(field)
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(bodies.at(-1)).toEqual({ contactEmail: '', version: 0 }))
+    expect(bodies[0]).toEqual({ contactEmail: 'holidu at example', version: 0 })
   })
 
   it('merges an agency into another one', async () => {
