@@ -61,6 +61,21 @@ Sources and field locations MUST be visible only to users with at least `EDITOR`
 - **WHEN** Anna deletes the guest data of booking 250903
 - **THEN** the guest fields have no locations any more, and arrival and departure still point to the mail
 
+### Requirement: Original of a source
+The source view of a booking SHALL offer „Original öffnen“ for the selected source. It SHALL open the mail document the source belongs to in the mail view, with its body, its attachments and „Als .eml herunterladen“, without leaving the booking. The original MUST be available only to users who can see the source; for other users the mail document MUST stay unreachable (HTTP 404), as booking documents are.
+
+#### Scenario: Open the confirmation from its source
+- **WHEN** Anna, as `EDITOR`, opens booking 250903 and clicks „Original öffnen“ on the source „Fewo & Meer Buchungsbestätigung“
+- **THEN** the mail view shows the confirmation with its subject, sender and body, and closing it returns to the booking with the source still selected
+
+#### Scenario: Several sources
+- **WHEN** booking 250905 has a confirmation and a change mail as sources and Anna selects the change mail and clicks „Original öffnen“
+- **THEN** the mail view shows the change mail, not the confirmation
+
+#### Scenario: Viewer
+- **WHEN** Dieter, as `VIEWER` of the property, opens booking 250903
+- **THEN** there is no source and no „Original öffnen“, and requesting the mail of the source's document returns HTTP 404
+
 ### Requirement: Sources of existing bookings
 After the update, the system SHALL derive sources and field locations once for existing bookings from the mail documents attached to them, reading them with the fixed rules only and in the order they were attached. A field's location SHALL come from the latest of these mails that carries the field. As on import, block notices and cancellations MUST only add a source and MUST NOT set locations. Fields whose current value differs from that mail SHALL be marked as differing. The derivation MUST NOT change any booking data, MUST NOT send mails to the AI, MUST skip mails no rule recognises, and MUST NOT create a second source for a mail document that already has one.
 
