@@ -19,8 +19,8 @@
 
 ## 4. End-to-end
 
-- [ ] 4.1 Add `e2e/tests/owner-use-request.spec.ts` with invented data: set a contact address on an agency, record an owner use with that agency, pick a later period in the calendar with two taps, check the agency is preset, save, check recipient and text in the mail step and copy the text; verify on desktop and phone, and add the mail dialog to `e2e/tests/layout.spec.ts` at phone and tablet widths
-- [ ] 4.2 Add an `owner-block-request` row to `e2e/COVERAGE.md` and extend the `occupancy` and `agencies` rows; verify every named test file exists
+- [x] 4.1 Add `e2e/tests/owner-use-request.spec.ts` with invented data: set a contact address on an agency, record an owner use with that agency, pick a later period in the calendar with two taps, check the agency is preset, save, check recipient and text in the mail step and copy the text; verify on desktop and phone, and add the mail dialog to `e2e/tests/layout.spec.ts` at phone and tablet widths
+- [x] 4.2 Add an `owner-block-request` row to `e2e/COVERAGE.md` and extend the `occupancy` and `agencies` rows; verify every named test file exists
 
 ## Workflow follow-up
 

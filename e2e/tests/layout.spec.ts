@@ -159,6 +159,27 @@ test('the mail view of an imported booking mail fits on phone and tablet screens
   expect(problems).toEqual([])
 })
 
+test('the mail to the managing agency fits on phone and tablet screens', async ({ page, api }) => {
+  const home = await holidayHome(api)
+  const agency = await call<{ id: number }>(api, 'POST', '/api/vacationrental/agencies', { name: `Ferienbüro ${Date.now()}` })
+  const ownerUse = await call<{ id: number }>(api, 'POST', '/api/vacationrental/bookings', {
+    unitId: home.unitId, arrival: '2030-06-09', departure: '2030-06-14', kind: 'OWNER', agencyId: agency.id,
+  })
+
+  // The mail of change owner-use-request, opened from the page of the owner use.
+  const problems: string[] = []
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/ferienvermietung/buchungen/${ownerUse.id}`)
+    await page.getByRole('button', { name: 'Mail an Verwalter' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Mail an Verwalter' })
+    await expect(dialog.getByLabel('Text')).toBeVisible()
+    for (const p of await layoutProblems(page, '[role=dialog]')) problems.push(`owner-use mail at ${width} px: ${p}`)
+    await page.keyboard.press('Escape')
+  }
+  expect(problems).toEqual([])
+})
+
 test('notification settings fit on phone and tablet screens', async ({ page, api, browser, baseURL }) => {
   // With Pushover set up the account page shows the key form and both columns of switches.
   const admin = await adminPage(browser, baseURL!)

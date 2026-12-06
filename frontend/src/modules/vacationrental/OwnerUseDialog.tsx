@@ -4,7 +4,6 @@ import { CopyIcon, MailIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
@@ -52,7 +51,7 @@ function MailFields({ request }: { request: BlockRequest }) {
         {request.agency === null ? (
           <p className="text-sm text-muted-foreground">Kein Verwalter hinterlegt</p>
         ) : to ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <span className="min-w-0 flex-1 text-sm break-all">
               {request.agency.name} &lt;{to}&gt;
             </span>
@@ -67,8 +66,8 @@ function MailFields({ request }: { request: BlockRequest }) {
       </div>
       <div className="space-y-1">
         <Label htmlFor="br-subject">Betreff</Label>
-        <div className="flex gap-2">
-          <Input id="br-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Textarea id="br-subject" value={subject} onChange={(e) => setSubject(e.target.value.replace(/\n/g, ' '))} rows={2} className="min-h-0 resize-none" />
           <Button type="button" variant="outline" onClick={() => copy(subject, 'Betreff kopiert.')}>
             Betreff kopieren
           </Button>
