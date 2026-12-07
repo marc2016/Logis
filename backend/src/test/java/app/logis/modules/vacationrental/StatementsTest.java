@@ -132,6 +132,55 @@ class StatementsTest extends VacationRentalTest {
     }
 
     @Test
+    void lineFillsAMissingExpectedRent() throws Exception {
+        var anna = actor();
+        var unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();
+        var november = statement(anna, unit, "Nord", "2026-11-01", "2026-11-30");
+        var rent = (java.util.function.Function<Long, ResultActions>) bookingId -> {
+            try {
+                return getWith("/api/vacationrental/bookings/" + bookingId, anna.session());
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+
+        // A last-minute booking without price takes the gross; later edits of the line keep the rent.
+        var lastMinute = booking(anna, unit, "2026-11-20", "2026-11-22");
+        line(anna.session(), november, lastMinute, Map.of("gross", "312.00", "commission", "40.00"))
+                .andExpect(status().isOk());
+        rent.apply(lastMinute).andExpect(jsonPath("$.expectedRent").value("312.00"));
+        line(anna.session(), november, lastMinute, Map.of("gross", "330.00")).andExpect(status().isOk());
+        rent.apply(lastMinute).andExpect(jsonPath("$.expectedRent").value("312.00"));
+        // Removing the line keeps the rent.
+        mvc.perform(delete("/api/vacationrental/statements/" + november + "/lines/" + lastMinute)
+                .with(csrf()).session(anna.session())).andExpect(status().isOk());
+        rent.apply(lastMinute).andExpect(jsonPath("$.expectedRent").value("312.00"));
+
+        // A known rent stays, and the line shows the difference.
+        var known = stay(unit, "2026-11-06", "2026-11-08");
+        known.put("expectedRent", "760.00");
+        var knownId = id(book(anna, known).andExpect(status().isCreated()));
+        line(anna.session(), november, knownId, Map.of("gross", "790.00"))
+                .andExpect(jsonPath("$.lines[0].gross").value("790.00"))
+                .andExpect(jsonPath("$.lines[0].booking.expectedRent").value("760.00"));
+        rent.apply(knownId).andExpect(jsonPath("$.expectedRent").value("760.00"));
+
+        // A cancellation fee is no rent.
+        var cancelled = booking(anna, unit, "2026-11-12", "2026-11-14");
+        postJson("/api/vacationrental/bookings/" + cancelled + "/cancel", Map.of(), anna.session())
+                .andExpect(status().isOk());
+        line(anna.session(), november, cancelled, Map.of("gross", "80.00")).andExpect(status().isOk());
+        rent.apply(cancelled).andExpect(jsonPath("$.expectedRent").value(org.hamcrest.Matchers.nullValue()));
+
+        // An assigned open line fills it too.
+        var open = openLine(anna, november, "Erika Musterfrau", "2026-11-25", "2026-11-28", "400.00", "60.00");
+        var fromOpen = booking(anna, unit, "2026-11-25", "2026-11-28");
+        postJson("/api/vacationrental/statements/" + november + "/open-lines/" + open + "/assign",
+                Map.of("bookingId", fromOpen), anna.session()).andExpect(status().isOk());
+        rent.apply(fromOpen).andExpect(jsonPath("$.expectedRent").value("400.00"));
+    }
+
+    @Test
     void editStatement() throws Exception {
         var anna = actor();
         var unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();

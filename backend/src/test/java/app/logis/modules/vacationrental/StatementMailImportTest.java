@@ -220,6 +220,11 @@ class StatementMailImportTest extends VacationRentalTest {
                 .andExpect(jsonPath("$.openLines[2].guestName").value("Rita Rand"))
                 .andExpect(jsonPath("$.openLines[2].gross").value("240.00"))
                 .andExpect(jsonPath("$.toReview").value(true));
+        // A booking without expected rent takes the gross of its line (change statement-rent-adoption).
+        getWith("/api/vacationrental/bookings/" + max, anna.session())
+                .andExpect(jsonPath("$.expectedRent").value("470.00"));
+        getWith("/api/vacationrental/bookings/" + erika, anna.session())
+                .andExpect(jsonPath("$.expectedRent").value("790.00"));
         // The stated balance covers all rows, the payout only the settled ones.
         getWith("/api/vacationrental/statements/" + statement, anna.session())
                 .andExpect(jsonPath("$.statedPayout").value("2898.05"))

@@ -187,6 +187,7 @@ class StatementService {
         line.setAmounts(Money.require(gross, "Bitte einen Bruttobetrag angeben."),
                 Money.orZero(input.commission()), Money.orZero(input.cleaning()));
         lines.save(line);
+        adoptRent(booking, line);
         return get(userId, id);
     }
 
@@ -212,6 +213,17 @@ class StatementService {
             throw ApiException.conflict("Die Buchung ist bereits abgerechnet");
         }
         return booking;
+    }
+
+    /**
+     * A booking without expected rent takes the gross of its line, e.g. a last-minute booking whose mail had no price
+     * (spec rental-statements, „Expected rent from the statement“). Not for cancelled bookings: their gross is a fee.
+     */
+    private void adoptRent(Booking booking, StatementLine line) {
+        if (booking.getExpectedRent() == null && !booking.isCancelled() && !booking.isOwnerUse()) {
+            booking.setExpectedRent(line.getGross());
+            bookings.save(booking);
+        }
     }
 
     StatementDetails removeLine(Long userId, Long id, Long bookingId) {
@@ -243,7 +255,7 @@ class StatementService {
     StatementDetails assignOpenLine(Long userId, Long id, Long openLineId, Long bookingId) {
         var statement = requireEditable(userId, id);
         var open = requireOpenLine(id, openLineId);
-        assignable(userId, statement, bookingId);
+        var booking = assignable(userId, statement, bookingId);
         var line = lines.findById(bookingId).orElse(null);
         if (line == null) {
             line = new StatementLine(bookingId, id);
@@ -253,6 +265,7 @@ class StatementService {
                     line.getCleaning());
         }
         lines.save(line);
+        adoptRent(booking, line);
         openLines.delete(open);
         openLines.flush();
         return get(userId, id);

@@ -220,6 +220,11 @@ class Booking {
         this.expectedRent = expectedRent;
     }
 
+    /** Sets the expected rent alone, e.g. from a statement line (change statement-rent-adoption). */
+    void setExpectedRent(BigDecimal expectedRent) {
+        this.expectedRent = expectedRent;
+    }
+
     void setGuest(Guest guest) {
         this.guest = guest;
         if (!guest.isEmpty()) {
