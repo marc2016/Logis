@@ -1,0 +1,2 @@
+# Blank issues stay allowed: agents create issues through the API with their labels.
+blank_issues_enabled: true

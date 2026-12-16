@@ -1,0 +1,30 @@
+name: Bug
+description: Something does not work as it should.
+labels: ["bug", "status: open"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what happened and what you expected. Use invented values, never real guest, tenant or booking data.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Forms cannot set a label from this choice. After creating the issue, add the matching `area:` label.
+      options:
+        - "area: core"
+        - "area: vacationrental"
+        - "area: longtermrental"
+        - "area: release"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Image tag or commit, for example `edge`, `1.4.0` or `sha-0123abc`.
+    validations:
+      required: false
