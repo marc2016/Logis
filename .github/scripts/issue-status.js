@@ -4,9 +4,9 @@
 const STATUS_LABELS = ['status: open', 'status: in progress', 'status: in review'];
 const CLOSING_REF = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b/gi;
 
-module.exports = async ({ github, context, core, getOctokit }) => {
+module.exports = async ({ github, context, core }) => {
   const { owner, repo } = context.repo;
-  const board = await openBoard({ core, getOctokit });
+  const board = await openBoard({ core });
 
   // Sets one status label and removes the others. Returns the issue with its new labels.
   async function setStatusLabel(issue, label) {
@@ -92,7 +92,7 @@ function columnFor(issue) {
   return 'Todo';
 }
 
-async function openBoard({ core, getOctokit }) {
+async function openBoard({ core }) {
   const token = process.env.PROJECT_TOKEN;
   const url = process.env.PROJECT_URL;
   const missing = [!token && 'secret PROJECT_TOKEN', !url && 'variable PROJECT_URL'].filter(Boolean);
@@ -107,7 +107,7 @@ async function openBoard({ core, getOctokit }) {
   }
   const [, kind, login, number] = match;
   const owner = kind === 'users' ? 'user' : 'organization';
-  const gql = getOctokit(token).graphql;
+  const gql = graphqlClient(token);
 
   const data = await gql(
     `query($login: String!, $number: Int!) {
@@ -155,5 +155,21 @@ async function openBoard({ core, getOctokit }) {
       );
       core.info(`#${issue.number}: board column ${column}`);
     },
+  };
+}
+
+// GITHUB_TOKEN cannot reach Projects v2, so the board gets its own GraphQL client.
+function graphqlClient(token) {
+  return async (query, variables) => {
+    const res = await fetch('https://api.github.com/graphql', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables }),
+    });
+    const body = await res.json();
+    if (!res.ok || body.errors) {
+      throw new Error(`GraphQL request failed (${res.status}): ${JSON.stringify(body.errors || body)}`);
+    }
+    return body.data;
   };
 }

@@ -32,4 +32,4 @@ jobs:
         with:
           script: |
             const run = require('./.github/scripts/issue-status.js');
-            await run({ github, context, core, getOctokit });
+            await run({ github, context, core });
