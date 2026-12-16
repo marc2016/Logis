@@ -9,12 +9,12 @@ without changes need no issue.
 
 ## Labels
 
-| State       | Label                 | Meaning                                    | Board column |
-| ----------- | --------------------- | ------------------------------------------ | ------------ |
-| Open        | `status: open`        | Nobody is assigned                         | Todo         |
-| In progress | `status: in progress` | The person working on it is assigned       | In Progress  |
-| In review   | `status: in review`   | An open, non-draft pull request closes it  | In Review    |
-| Done        | (issue closed)        | Usually closed by merging the pull request | Done         |
+| State       | Label                 | Meaning                                    |
+| ----------- | --------------------- | ------------------------------------------ |
+| Open        | `status: open`        | Nobody is assigned                         |
+| In progress | `status: in progress` | The person working on it is assigned       |
+| In review   | `status: in review`   | An open, non-draft pull request closes it  |
+| Done        | (issue closed)        | Usually closed by merging the pull request |
 
 Every issue also has exactly one area label:
 
@@ -25,8 +25,9 @@ Every issue also has exactly one area label:
 
 Defects also get `bug`.
 
-Change labels, not board cards. A workflow keeps the board in step with the labels and moves
-a card back on the issue's next change.
+The `Issue status` workflow sets `status: in review` when a pull request with `Closes #<n>` is
+opened, and `status: in progress` again when it is closed without merge or turned into a draft.
+Pull requests from forks cannot change issues; set their labels by hand.
 
 ## Working on a task
 

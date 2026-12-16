@@ -1,11 +1,8 @@
-# Keeps issue status labels and the project board in step. Labels lead, the board follows.
-# See AGENTS.md. One-time setup: secret PROJECT_TOKEN (Projects read and write) and
-# variable PROJECT_URL (for example https://github.com/users/marc2016/projects/1).
+# Keeps issue status labels in step with the pull requests that close them. See AGENTS.md.
+# Run it once by hand to give every open issue a status label.
 name: Issue status
 
 on:
-  issues:
-    types: [opened, closed, reopened, labeled, unlabeled]
   pull_request:
     types: [opened, reopened, edited, ready_for_review, converted_to_draft, closed]
   workflow_dispatch:
@@ -15,7 +12,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: issue-status-${{ github.event.issue.number || github.event.pull_request.number || 'all' }}
+  group: issue-status-${{ github.event.pull_request.number || 'all' }}
   cancel-in-progress: false
 
 jobs:
@@ -26,9 +23,6 @@ jobs:
         with:
           sparse-checkout: .github/scripts
       - uses: actions/github-script@v7
-        env:
-          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
-          PROJECT_URL: ${{ vars.PROJECT_URL }}
         with:
           script: |
             const run = require('./.github/scripts/issue-status.js');
