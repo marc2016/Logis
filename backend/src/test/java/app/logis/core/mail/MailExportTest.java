@@ -2,7 +2,7 @@ package app.logis.core.mail;
 
 import app.logis.IntegrationTest;
 import app.logis.core.users.Role;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -110,7 +110,7 @@ class MailExportTest extends IntegrationTest {
         var admin = login(createUser(Role.ADMIN, true));
 
         var mailboxes = body(getWith("/api/admin/mail-export/mailboxes", admin).andExpect(status().isOk()));
-        assertThat(mailboxes.findValuesAsText("username")).contains(anna.user().username())
+        assertThat(mailboxes.findValuesAsString("username")).contains(anna.user().username())
                 .doesNotContain(bert.user().username());
 
         export(admin, Map.of("owners", List.of(bert.user().id()))).andExpect(status().isNotFound());

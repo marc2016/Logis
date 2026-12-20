@@ -4,8 +4,8 @@ import app.logis.shared.GermanTime;
 import app.logis.core.ledger.LegalEntities;
 import app.logis.core.realestate.PropertyAddresses;
 import app.logis.core.web.ApiException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -268,7 +268,7 @@ class MailExportService {
     private String filtersJson(Filter filter) {
         try {
             return json.writeValueAsString(filter);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new IllegalStateException(ex);
         }
     }

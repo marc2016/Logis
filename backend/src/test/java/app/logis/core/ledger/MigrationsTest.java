@@ -4,7 +4,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.Map;
 
@@ -27,7 +27,7 @@ class MigrationsTest extends LedgerTest {
     /** Separate database: create users before the migration, then migrate. */
     @Test
     void existingUsersGetPersonalLegalEntity() {
-        try (var pg = new PostgreSQLContainer<>("postgres:17")) {
+        try (var pg = new PostgreSQLContainer("postgres:17")) {
             pg.start();
             var ds = new DriverManagerDataSource(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword());
             var config = Flyway.configure().dataSource(ds).schemas("core", "vacationrental").defaultSchema("core")

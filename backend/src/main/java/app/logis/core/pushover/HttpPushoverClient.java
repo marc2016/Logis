@@ -1,7 +1,7 @@
 package app.logis.core.pushover;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -144,7 +144,7 @@ class HttpPushoverClient implements PushoverClient {
         try {
             var node = json.readTree(response.body());
             return node == null ? json.createObjectNode() : node;
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             return json.createObjectNode();
         }
     }

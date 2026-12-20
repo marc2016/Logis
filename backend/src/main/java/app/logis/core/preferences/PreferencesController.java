@@ -2,9 +2,9 @@ package app.logis.core.preferences;
 
 import app.logis.core.auth.LogisPrincipal;
 import app.logis.core.web.ApiException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -54,7 +54,7 @@ class PreferencesController {
         jdbc.query("SELECT key, value::text FROM core.user_preferences WHERE user_id = ? ORDER BY key", rs -> {
             try {
                 result.put(rs.getString(1), json.readTree(rs.getString(2)));
-            } catch (JsonProcessingException ex) {
+            } catch (JacksonException ex) {
                 throw new IllegalStateException(ex);
             }
         }, me.userId());

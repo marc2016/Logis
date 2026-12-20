@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -15,7 +15,7 @@ class HealthDatabaseDownTest {
 
     @Test
     void reports503WhenDatabaseIsDown() {
-        try (var postgres = new PostgreSQLContainer<>("postgres:17")) {
+        try (var postgres = new PostgreSQLContainer("postgres:17")) {
             postgres.start();
             try (var ctx = new SpringApplicationBuilder(LogisApplication.class)
                     .profiles("test")

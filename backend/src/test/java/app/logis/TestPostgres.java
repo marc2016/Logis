@@ -1,6 +1,6 @@
 package app.logis;
 
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.List;
 
@@ -12,8 +12,8 @@ import java.util.List;
 public final class TestPostgres {
 
     private static final String EXTERNAL_URL = System.getenv("LOGIS_TEST_DB_URL");
-    private static final PostgreSQLContainer<?> CONTAINER =
-            EXTERNAL_URL == null ? new PostgreSQLContainer<>("postgres:17") : null;
+    private static final PostgreSQLContainer CONTAINER =
+            EXTERNAL_URL == null ? new PostgreSQLContainer("postgres:17") : null;
 
     static {
         if (CONTAINER != null) {

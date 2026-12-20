@@ -8,6 +8,9 @@ spring:
       max-request-size: 11MB
   modulith:
     detection-strategy: explicitly-annotated
+  jackson:
+    # Keep the JSON of the API as it was with Jackson 2 (property order, nulls for primitives, enums, trailing tokens).
+    use-jackson2-defaults: true
   datasource:
     url: ${LOGIS_DB_URL:jdbc:postgresql://localhost:5432/logis}
     username: ${LOGIS_DB_USER:logis}

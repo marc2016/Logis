@@ -129,7 +129,7 @@ class OccupancyTest extends VacationRentalTest {
 
     // --- occupancy-charts: all units ----------------------------------------------------------------
 
-    private com.fasterxml.jackson.databind.JsonNode unitsOverview(Actor actor, int year) throws Exception {
+    private tools.jackson.databind.JsonNode unitsOverview(Actor actor, int year) throws Exception {
         return json.readTree(getWith("/api/vacationrental/occupancy/overview/units?year=" + year, actor.session())
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
