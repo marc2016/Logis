@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
       # Exposes the cache token to run steps, for type=gha in the bake call below.
-      - uses: crazy-max/ghaction-github-runtime@v3
+      - uses: crazy-max/ghaction-github-runtime@v4
       # The images of this commit for amd64, from the same build cache as the image job.
       - name: Build images
         run: |
