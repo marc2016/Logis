@@ -119,7 +119,7 @@
         <dependency>
             <groupId>com.anthropic</groupId>
             <artifactId>anthropic-java</artifactId>
-            <version>3.5.0</version>
+            <version>3.24.0</version>
         </dependency>
 
         <dependency>
