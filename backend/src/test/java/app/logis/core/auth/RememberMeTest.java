@@ -2,7 +2,7 @@ package app.logis.core.auth;
 
 import app.logis.IntegrationTest;
 import app.logis.core.users.Role;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -276,7 +276,7 @@ class RememberMeTest extends IntegrationTest {
 
         // The current device is also marked after a restore.
         laptop.loseSession();
-        assertThat(body(laptop.get("/api/account/devices")).findValuesAsText("current")).contains("true");
+        assertThat(body(laptop.get("/api/account/devices")).findValuesAsString("current")).contains("true");
 
         assertStatus(laptop.delete("/api/account/devices/" + phoneEntry.get("id").asLong()), 204);
         assertThat(body(laptop.get("/api/account/devices"))).hasSize(1);

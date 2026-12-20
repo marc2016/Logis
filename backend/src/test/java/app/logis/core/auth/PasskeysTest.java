@@ -2,7 +2,7 @@ package app.logis.core.auth;
 
 import app.logis.IntegrationTest;
 import app.logis.core.users.Role;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;

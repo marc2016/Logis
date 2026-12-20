@@ -9,4 +9,4 @@ The backend MUST run on a release line of its application framework that still r
 
 #### Scenario: Existing installation after the upgrade
 - **WHEN** an installation with existing data starts the upgraded backend
-- **THEN** all migrations run as before, no data is lost and the API answers with the same JSON as before
+- **THEN** all migrations run as before, no data is lost and successful API responses have the same JSON as before

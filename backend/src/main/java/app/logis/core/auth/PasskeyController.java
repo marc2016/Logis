@@ -1,9 +1,10 @@
 package app.logis.core.auth;
 
 import app.logis.core.web.ApiException;
+// The WebAuthn library still serialises with Jackson 2.
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.ResponseEntity;
@@ -57,7 +58,7 @@ class PasskeyController {
     }
 
     /** The `publicKey` part of the browser options, as the browser API expects it. */
-    private JsonNode publicKey(String credentialsJson) throws JsonProcessingException {
+    private JsonNode publicKey(String credentialsJson) {
         return json.readTree(credentialsJson).get("publicKey");
     }
 
@@ -72,7 +73,7 @@ class PasskeyController {
 
     @PostMapping("/api/auth/passkey")
     AuthController.SessionResponse signIn(@RequestBody CredentialRequest body, HttpServletRequest request,
-            HttpServletResponse response) throws JsonProcessingException {
+            HttpServletResponse response) {
         var session = request.getSession(false);
         var pending = session == null ? null : (String) session.getAttribute(PENDING_ASSERTION);
         // A challenge is used once, whatever the outcome.
@@ -117,7 +118,7 @@ class PasskeyController {
 
     @PostMapping("/api/account/passkeys/registration")
     PasskeyService.PasskeyView register(@RequestBody RegistrationFinish body, @AuthenticationPrincipal LogisPrincipal me,
-            HttpServletRequest request) throws JsonProcessingException {
+            HttpServletRequest request) {
         var session = request.getSession(false);
         var pending = (String) session.getAttribute(PENDING_REGISTRATION);
         session.removeAttribute(PENDING_REGISTRATION);

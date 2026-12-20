@@ -11,8 +11,8 @@ import app.logis.core.notifications.NotificationType;
 import app.logis.core.notifications.Notification;
 import app.logis.core.web.ApiException;
 import app.logis.shared.SecretCipher;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -314,7 +314,7 @@ class MailService {
         }
         try {
             return json.writeValueAsString(data);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }

@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -15,7 +15,7 @@ class RealestateMigrationTest {
     /** Separate database: create a transaction before the migration, then migrate. */
     @Test
     void existingTransactionsKeepNoTarget() {
-        try (var pg = new PostgreSQLContainer<>("postgres:17")) {
+        try (var pg = new PostgreSQLContainer("postgres:17")) {
             pg.start();
             var ds = new DriverManagerDataSource(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword());
             var config = Flyway.configure().dataSource(ds).schemas("core", "vacationrental").defaultSchema("core")

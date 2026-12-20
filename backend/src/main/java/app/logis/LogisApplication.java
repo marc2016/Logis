@@ -2,7 +2,7 @@ package app.logis;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 
 // No generated default user: sign-in runs exclusively through core.auth.
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)

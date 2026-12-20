@@ -2,7 +2,7 @@ package app.logis.core.pushover;
 
 import app.logis.core.pushover.PushoverClient.PushoverException;
 import app.logis.core.pushover.PushoverClient.PushoverException.Kind;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
