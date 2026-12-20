@@ -107,6 +107,17 @@ class UtilityCalculationTest {
     }
 
     @Test
+    void byOccupantsUnitsNotLetLongTermWeighLikeOnePerson() {
+        var holiday = new Unit(3L, "Fewo", false, new BigDecimal("50"));
+        var r = UtilityCalculation.compute(FROM, TO, List.of(W1, W2, holiday),
+                List.of(tenancy(10, 1, "2026-01-01", null, 2), tenancy(20, 2, "2026-01-01", null, 1)),
+                List.of(cost(100, "300.00", CostAllocation.OCCUPANTS, null)));
+        assertThat(share(r, 10, 100)).isEqualByComparingTo("150.00");
+        assertThat(share(r, 20, 100)).isEqualByComparingTo("75.00");
+        assertThat(r.costs().getFirst().ownerShare()).isEqualByComparingTo("75.00");
+    }
+
+    @Test
     void roundingRemainderStaysWithTheOwner() {
         var w3 = new Unit(3L, "Whg. 3", true, new BigDecimal("50"));
         var r = UtilityCalculation.compute(FROM, TO, List.of(W1, W2, w3),

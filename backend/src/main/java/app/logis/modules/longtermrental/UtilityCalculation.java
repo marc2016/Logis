@@ -111,8 +111,9 @@ final class UtilityCalculation {
                     relevant.forEach(t -> weights.put(t.id(), BigDecimal.valueOf(tenancyDays.get(t.id()))));
                 }
                 case OCCUPANTS -> {
-                    // A vacant day of a long-term unit weighs like one person; it is the owner's share.
-                    var vacant = longTerm.size() * periodDays
+                    // A vacant day of a long-term unit and every day of a unit not let long-term weigh like one
+                    // person; they are the owner's share.
+                    var vacant = (long) units.size() * periodDays
                             - tenancyDays.values().stream().mapToLong(Long::longValue).sum();
                     var sum = BigDecimal.valueOf(Math.max(vacant, 0));
                     for (var t : relevant) {
