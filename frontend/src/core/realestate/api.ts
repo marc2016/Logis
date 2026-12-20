@@ -176,6 +176,14 @@ export function useFinances(propertyId: number, year: number, filter: FinanceFil
   })
 }
 
+/** Ids of the attributed transactions already taken over as costs (change cost-from-transaction). */
+export function useTakenTransactions(propertyId: number) {
+  return useQuery({
+    queryKey: [...financeKeys.all(propertyId), 'taken'] as const,
+    queryFn: () => api<number[]>(`/api/properties/${propertyId}/costs/taken-transactions`),
+  })
+}
+
 export function useInvalidateFinances(propertyId: number) {
   const queryClient = useQueryClient()
   return () => queryClient.invalidateQueries({ queryKey: financeKeys.all(propertyId) })

@@ -1,5 +1,5 @@
-import { unique } from '../support/api'
-import { owner } from '../support/data'
+import { call, unique } from '../support/api'
+import { account, holidayHome, owner } from '../support/data'
 import { expect, test } from '../support/fixtures'
 
 test('a property with two units and a cost that shows in its finances', async ({ page, api }) => {
@@ -49,4 +49,27 @@ test('a property with two units and a cost that shows in its finances', async ({
   await cost.getByRole('button', { name: 'Speichern' }).click()
   await expect(cost).toBeHidden()
   await expect(finances.getByRole('table', { name: 'Monatsübersicht' })).toContainText('123,45')
+})
+
+test('an expense attributed to a property is taken over as a cost', async ({ page, api }) => {
+  const home = await holidayHome(api, 'Kostenhaus')
+  const entity = await owner(api)
+  const giro = await account(api, entity.id)
+  const today = new Date().toISOString().slice(0, 10)
+  await call(api, 'POST', '/api/transactions', {
+    accountId: giro.id,
+    bookingDate: today,
+    amount: '-182.40',
+    counterparty: 'Stadtkasse Musterstadt',
+    purpose: 'Grundsteuer',
+    propertyId: home.propertyId,
+  })
+
+  await page.goto(`/immobilien/${home.propertyId}`)
+  const finances = page.getByRole('region', { name: 'Finanzen' })
+  await expect(finances.getByRole('table', { name: 'Monatsübersicht' })).not.toContainText('182,40')
+  await page.getByRole('button', { name: 'Als Kosten übernehmen' }).click()
+  await expect(page.getByText('in Kosten')).toBeVisible()
+  await expect(finances.getByRole('table', { name: 'Monatsübersicht' })).toContainText('182,40')
+  await expect(page.getByRole('button', { name: 'Als Kosten übernehmen' })).toHaveCount(0)
 })
