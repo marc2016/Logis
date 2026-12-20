@@ -9,7 +9,7 @@
   "devDependencies": {
     "@playwright/test": "1.56.1",
     "@types/node": "^22.10.0",
-    "ical.js": "2.1.0",
+    "ical.js": "2.2.1",
     "typescript": "~5.9.3"
   }
 }
