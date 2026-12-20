@@ -42,12 +42,12 @@ class PropertyCostController {
 
     record CostView(Long id, Long propertyId, Long unitId, LocalDate date, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount,
             Long categoryId, String counterparty, String note, CostAllocation allocation, long version,
-            Meters.Kind meterKind, Integer baseShare) {
+            Meters.Kind meterKind, Integer baseShare, Long transactionId) {
 
         static CostView of(PropertyCost c) {
             return new CostView(c.getId(), c.getPropertyId(), c.getUnitId(), c.getDate(), c.getAmount(),
                     c.getCategoryId(), c.getCounterparty(), c.getNote(), c.getAllocation(), c.getVersion(),
-                    c.getMeterKind(), c.getBaseShare());
+                    c.getMeterKind(), c.getBaseShare(), c.getTransactionId());
         }
     }
 
@@ -65,6 +65,26 @@ class PropertyCostController {
     CostView create(@PathVariable Long propertyId, @RequestBody CostRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
         return CostView.of(service.create(me.userId(), propertyId, body.input()));
+    }
+
+    record FromTransactionRequest(Long transactionId) {
+    }
+
+    /** „Als Kosten übernehmen“ (change cost-from-transaction). */
+    @PostMapping("/properties/{propertyId}/costs/from-transaction")
+    @ResponseStatus(HttpStatus.CREATED)
+    CostView fromTransaction(@PathVariable Long propertyId, @RequestBody FromTransactionRequest body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        if (body.transactionId() == null) {
+            throw app.logis.core.web.ApiException.badRequest("Bitte eine Transaktion wählen.");
+        }
+        return CostView.of(service.createFromTransaction(me.userId(), propertyId, body.transactionId()));
+    }
+
+    /** The attributed transactions of the property that are already costs. */
+    @GetMapping("/properties/{propertyId}/costs/taken-transactions")
+    java.util.List<Long> takenTransactions(@PathVariable Long propertyId, @AuthenticationPrincipal LogisPrincipal me) {
+        return service.takenTransactions(me.userId(), propertyId);
     }
 
     @GetMapping("/costs/{id}")

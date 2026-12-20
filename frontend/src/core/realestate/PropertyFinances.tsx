@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { createColumnHelper } from '@tanstack/react-table'
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from 'lucide-react'
@@ -14,6 +14,7 @@ import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, todayIso } from '@/core/ledger/transactions/format'
 import { CostDialog } from './CostDialog'
+import { financeRowIds } from './financeRows'
 import { COST_SOURCE, useFinances, type Cost, type FinanceItem, type FinanceKind, type FinanceMonth, type Property, allocationLabel } from './api'
 
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
@@ -59,6 +60,8 @@ export function PropertyFinances({ property }: { property: Property }) {
   const [dialog, setDialog] = useState<{ cost: Cost | null } | null>(null)
   const showUnits = property.multiUnit || !property.myRole
 
+  const items = useMemo(() => data?.items ?? [], [data])
+  const rowIds = useMemo(() => financeRowIds(items), [items])
   const columns = [
     column.accessor('date', { header: 'Datum', cell: (c) => formatDate(c.getValue()), meta: { label: 'Datum', sortable: true } }),
     ...(showUnits
@@ -191,8 +194,8 @@ export function PropertyFinances({ property }: { property: Property }) {
       <DataTable
         tableId="realestate.finances"
         columns={columns}
-        data={data?.items ?? []}
-        getRowId={(i) => `${i.sourceType}-${i.sourceId}-${i.kind}-${i.label}-${i.unitId ?? 0}`}
+        data={items}
+        getRowId={(i) => rowIds.get(i) ?? ''}
         sort={sort}
         onSortChange={setSort}
         onRowClick={open}

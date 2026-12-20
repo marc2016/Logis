@@ -22,6 +22,7 @@ DECLARE
   lasts  CONSTANT TEXT[] := ARRAY['Beispiel','Muster','Probe','Testmann','Sommerfeld','Seemann','Wellenbrink','Kieselbach','Strandmann','Dünenberg','Möwenstein','Leuchtwald','Brandung','Muschelmann','Gezeitner','Fischerhof'];
   cities CONSTANT TEXT[] := ARRAY['Musterstadt','Beispielstadt','Probedorf','Testhausen','Seehausen','Neudorf'];
   units BIGINT[];
+  t_eg_links BIGINT; t_eg_rechts BIGINT; t_og1 BIGINT; t_dg_old BIGINT; t_dg_new BIGINT; rt BIGINT; mt BIGINT;
 BEGIN
   IF EXISTS (SELECT 1 FROM core.users WHERE lower(username) = 'anna') THEN
     RAISE NOTICE 'Development data already present';
@@ -486,7 +487,7 @@ $eml$, 'UTF8'), '2026-10-29 11:00+00');
     INSERT INTO core.transactions (account_id, booking_date, amount, category_id, counterparty, purpose, unit_id, created_by, updated_by) VALUES
       (a_giro, m + 2, 650.00, c_miete, 'Lena Sommerfeld', 'Miete EG links', eg_links, u_anna, u_anna),
       (a_giro, m + 3, 720.00, c_miete, 'Paul Seemann', 'Miete EG rechts', eg_rechts, u_anna, u_anna),
-      (a_giro, m + 1, 780.00, c_miete, 'Familie Wellenbrink', 'Miete 1. OG', og1, u_anna, u_anna),
+      (a_giro, m + 1, CASE WHEN m < DATE '2026-01-01' THEN 760.00 ELSE 780.00 END, c_miete, 'Familie Wellenbrink', 'Miete 1. OG', og1, u_anna, u_anna),
       (a_giro, m + 4, 45.00, c_miete, 'Felix Kieselbach', 'Miete Garage', garage, u_anna, u_anna);
     -- The attic flat stands empty from March to May 2026 between two tenants.
     IF m < DATE '2026-03-01' OR m > DATE '2026-05-01' THEN
@@ -534,6 +535,75 @@ $eml$, 'UTF8'), '2026-10-29 11:00+00');
     (p_linden, dg, '2026-05-20', 1450.00, c_instand, 'Malerbetrieb Farbenfroh', 'Renovierung vor Neuvermietung'),
     (p_waldeck, NULL, '2026-04-02', 310.00, c_instand, 'Gartenbau Grünfink', 'Hecke und Rasen'),
     (p_duene, whg1, '2025-06-01', 129.00, c_sonst, 'Möbelhaus Beispiel', 'Neue Bettwäsche');
+
+  -- Long-term rental Lindenstraße ------------------------------------------------------------------
+  UPDATE core.units SET living_area = 62.00 WHERE id = eg_links;
+  UPDATE core.units SET living_area = 71.50 WHERE id = eg_rechts;
+  UPDATE core.units SET living_area = 85.00 WHERE id = og1;
+  UPDATE core.units SET living_area = 54.00 WHERE id = dg;
+  UPDATE core.units SET living_area = 18.00 WHERE id = garage;
+
+  -- Tenancies from January 2025, when the rent transactions start. The attic flat changes tenants.
+  INSERT INTO longtermrental.tenancies (unit_id, start_date, end_date, deposit_amount, deposit_received_on, occupants)
+    VALUES (eg_links, '2025-01-01', NULL, 1560.00, '2024-12-15', 1) RETURNING id INTO t_eg_links;
+  INSERT INTO longtermrental.tenancies (unit_id, start_date, end_date, deposit_amount, deposit_received_on, occupants)
+    VALUES (eg_rechts, '2025-01-01', NULL, 1740.00, '2024-12-12', 2) RETURNING id INTO t_eg_rechts;
+  INSERT INTO longtermrental.tenancies (unit_id, start_date, end_date, deposit_amount, deposit_received_on, occupants)
+    VALUES (og1, '2025-01-01', NULL, 1920.00, '2024-12-10', 4) RETURNING id INTO t_og1;
+  INSERT INTO longtermrental.tenancies (unit_id, start_date, end_date, deposit_amount, deposit_received_on, occupants)
+    VALUES (dg, '2025-01-01', '2026-02-28', 1290.00, '2024-12-20', 1) RETURNING id INTO t_dg_old;
+  INSERT INTO longtermrental.tenancies (unit_id, start_date, end_date, deposit_amount, deposit_received_on, occupants)
+    VALUES (dg, '2026-06-01', NULL, 1290.00, '2026-05-25', 2) RETURNING id INTO t_dg_new;
+  INSERT INTO longtermrental.tenants (tenancy_id, position, name, street, postal_code, city, email) VALUES
+    (t_eg_links, 0, 'Lena Sommerfeld', 'Lindenstraße 12', '12347', 'Beispielstadt', 'lena.sommerfeld@example.org'),
+    (t_eg_rechts, 0, 'Paul Seemann', 'Lindenstraße 12', '12347', 'Beispielstadt', NULL),
+    (t_eg_rechts, 1, 'Nora Seemann', 'Lindenstraße 12', '12347', 'Beispielstadt', NULL),
+    (t_og1, 0, 'Familie Wellenbrink', 'Lindenstraße 12', '12347', 'Beispielstadt', 'wellenbrink@example.org'),
+    (t_dg_old, 0, 'Ida Brandung', 'Am Hang 3', '12349', 'Probedorf', NULL),
+    (t_dg_new, 0, 'Theo Muschelmann', 'Lindenstraße 12', '12347', 'Beispielstadt', 'theo.muschelmann@example.org');
+
+  -- Rent terms: cold rent plus utilities advance; 1. OG gets a rent increase in January 2026.
+  FOR b, d, total, nightly IN VALUES
+      (t_eg_links, DATE '2025-01-01', 520.00, 130.00),
+      (t_eg_rechts, DATE '2025-01-01', 580.00, 140.00),
+      (t_og1, DATE '2025-01-01', 640.00, 120.00),
+      (t_og1, DATE '2026-01-01', 660.00, 120.00),
+      (t_dg_old, DATE '2025-01-01', 430.00, 110.00),
+      (t_dg_new, DATE '2026-06-01', 430.00, 110.00)
+  LOOP
+    INSERT INTO longtermrental.rent_terms (tenancy_id, valid_from) VALUES (b, d) RETURNING id INTO rt;
+    INSERT INTO longtermrental.rent_items (rent_term_id, kind, net_amount, position) VALUES
+      (rt, 'COLD_RENT', total, 0), (rt, 'UTILITIES_ADVANCE', nightly, 1);
+  END LOOP;
+
+  -- EG rechts missed the rent for October 2026, so it shows up as arrears.
+  DELETE FROM core.transactions WHERE unit_id = eg_rechts AND purpose = 'Miete EG rechts' AND booking_date = DATE '2026-10-04';
+  -- The rent transactions become payments of their tenancy, as if recorded in the module.
+  FOR b, u IN VALUES (t_eg_links, eg_links), (t_eg_rechts, eg_rechts), (t_og1, og1), (t_dg_old, dg), (t_dg_new, dg) LOOP
+    UPDATE core.transactions x SET source_type = 'longtermrental.tenancy', source_id = b
+      FROM longtermrental.tenancies t
+      WHERE t.id = b AND x.unit_id = u AND x.purpose LIKE 'Miete %' AND x.source_type IS NULL
+        AND x.booking_date >= t.start_date AND (t.end_date IS NULL OR x.booking_date <= t.end_date);
+    INSERT INTO longtermrental.rent_payments (tenancy_id, payment_date, amount, transaction_id)
+      SELECT b, x.booking_date, x.amount, x.id FROM core.transactions x
+      WHERE x.source_type = 'longtermrental.tenancy' AND x.source_id = b;
+  END LOOP;
+
+  -- Cold water meters per flat with readings at the turn of the year, and allocable costs for 2025.
+  FOR u, total IN VALUES (eg_links, 41.0), (eg_rechts, 78.5), (og1, 152.0), (dg, 36.5) LOOP
+    INSERT INTO core.meters (property_id, unit_id, kind, number, measure)
+      VALUES (p_linden, u, 'COLD_WATER', 'KW-' || u, 'CUBIC_METRES') RETURNING id INTO mt;
+    INSERT INTO core.meter_readings (meter_id, reading_date, value) VALUES
+      (mt, '2024-12-31', 100.000 + u), (mt, '2025-12-31', 100.000 + u + total);
+  END LOOP;
+  INSERT INTO core.property_costs (property_id, unit_id, cost_date, amount, category_id, counterparty, note, allocation, meter_kind, base_share) VALUES
+    (p_linden, NULL, '2025-12-31', 1247.00, c_grundsteuer, 'Stadtkasse Beispielstadt', 'Grundsteuer 2025', 'AREA', NULL, NULL),
+    (p_linden, NULL, '2025-01-11', 890.00, c_vers, 'Musterversicherung AG', 'Gebäudeversicherung 2025', 'AREA', NULL, NULL),
+    (p_linden, NULL, '2025-12-31', 1680.00, c_neben, 'Stadtwerke Beispielstadt', 'Wasser und Abwasser 2025', 'CONSUMPTION', 'COLD_WATER', 30),
+    (p_linden, NULL, '2025-12-31', 840.00, c_neben, 'Stadtwerke Beispielstadt', 'Allgemeinstrom 2025', 'UNITS', NULL, NULL),
+    (p_linden, NULL, '2025-12-31', 620.00, c_neben, 'Entsorgung Beispielstadt', 'Müllabfuhr 2025', 'OCCUPANTS', NULL, NULL);
+  -- A draft utility statement for 2025, ready to check and settle.
+  INSERT INTO longtermrental.utility_statements (property_id, period_from, period_to) VALUES (p_linden, '2025-01-01', '2025-12-31');
 
   RAISE NOTICE 'Development data created';
 END

@@ -8,7 +8,7 @@ export type LegalEntityKind = 'PRIVATE_PERSON' | 'GBR' | 'GMBH' | 'OTHER'
 export type AccountKind = 'CHECKING' | 'SAVINGS' | 'CASH' | 'CREDIT_CARD' | 'OTHER'
 export type CategoryKind = 'INCOME' | 'EXPENSE'
 
-export const roleLabel: Record<ShareRole, string> = { OWNER: 'Owner', EDITOR: 'Bearbeiten', VIEWER: 'Lesen' }
+export const roleLabel: Record<ShareRole, string> = { OWNER: 'Vollzugriff', EDITOR: 'Bearbeiten', VIEWER: 'Lesen' }
 export const legalEntityKindLabel: Record<LegalEntityKind, string> = {
   PRIVATE_PERSON: 'Privatperson',
   GBR: 'GbR',

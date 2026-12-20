@@ -121,6 +121,33 @@ describe('Property detail', () => {
     expect(screen.getByRole('button', { name: 'Freigeben' })).toBeInTheDocument()
   })
 
+  it('takes over an attributed expense as a cost', async () => {
+    let taken: number[] = []
+    const fetchMock = mockApi({
+      ...base,
+      'GET /api/properties/7': { body: property() },
+      'GET /api/transactions': {
+        body: page([
+          transaction({ id: 200, counterparty: 'Stadtkasse', amount: '-182.40', propertyId: 7, targetName: 'Ferienhaus Ostsee' }),
+          transaction({ id: 201, counterparty: 'Gast', amount: '95.00', propertyId: 7, targetName: 'Ferienhaus Ostsee' }),
+        ]),
+      },
+      'GET /api/properties/7/costs/taken-transactions': () => ({ body: taken }),
+      'POST /api/properties/7/costs/from-transaction': () => {
+        taken = [200]
+        return { status: 201, body: { id: 1 } }
+      },
+    })
+    renderApp('/immobilien/7')
+    const button = await screen.findByRole('button', { name: 'Als Kosten übernehmen' })
+    // Only the expense can be taken over.
+    expect(screen.getAllByRole('button', { name: 'Als Kosten übernehmen' })).toHaveLength(1)
+    await userEvent.click(button)
+    expect(await screen.findByText('in Kosten')).toBeInTheDocument()
+    const post = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith('/from-transaction') && init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ transactionId: 200 })
+  })
+
   it('shows a viewer no buttons for editing', async () => {
     mockApi({
       ...base,

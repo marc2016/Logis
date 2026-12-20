@@ -56,6 +56,10 @@ class PropertyCost {
     @Column
     private String note;
 
+    /** The transaction this cost was taken over from (change cost-from-transaction); null for costs entered here. */
+    @Column(name = "transaction_id", updatable = false)
+    private Long transactionId;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -122,6 +126,14 @@ class PropertyCost {
 
     void setAllocation(CostAllocation allocation) {
         this.allocation = allocation;
+    }
+
+    Long getTransactionId() {
+        return transactionId;
+    }
+
+    void takeOver(Long transactionId) {
+        this.transactionId = transactionId;
     }
 
     long getVersion() {

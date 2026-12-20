@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { useParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
-import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon, PlusIcon, UsersIcon } from 'lucide-react'
+import { ArchiveIcon, ArchiveRestoreIcon, CheckIcon, PencilIcon, PlusIcon, ReceiptTextIcon, UsersIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,24 +10,31 @@ import { FullPageSpinner } from '@/components/FullPageSpinner'
 import { NotFound } from '@/app/NotFound'
 import { api, ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
-import { roleLabel, useAccounts, useTransactions } from '@/core/ledger/api'
+import { roleLabel, useAccounts, useInvalidateLedger, useTransactions, type Transaction } from '@/core/ledger/api'
 import { TransactionTable } from '@/core/ledger/transactions/TransactionTable'
 import { Pagination } from '@/core/ledger/transactions/Pagination'
 import { PropertyDialog } from './PropertyDialog'
 import { UnitDialog } from './UnitDialog'
 import { UnitDocuments } from './UnitDocuments'
 import { MetersSection } from './MetersSection'
-import { atLeast, formatAddress, formatArea, unitUsageLabel, useInvalidateProperties, useProperty, type Unit } from './api'
+import { atLeast, formatAddress, formatArea, unitUsageLabel, useInvalidateFinances, useInvalidateProperties, useProperty, useTakenTransactions, type Property, type Unit } from './api'
 
 // The finances section brings the table library; load it with the page section, not the main bundle.
 const PropertyFinances = lazy(() => import('./PropertyFinances').then((m) => ({ default: m.PropertyFinances })))
 
 const PAGE_SIZE = 50
 const UNIT_ROLES = ['VIEWER', 'EDITOR'] as const
-const UNIT_SHARE_TEXT = 'Lesen: Einheit und zugeordnete Buchungen ansehen. Bearbeiten: zusätzlich Buchungen zuordnen. Freigaben verwalten die Owner des Objekts.'
-const PROPERTY_SHARE_TEXT = 'Lesen: nur ansehen. Bearbeiten: Einheiten pflegen und Buchungen zuordnen. Owner: zusätzlich Objekt und Freigaben verwalten.'
+const UNIT_SHARE_TEXT = 'Lesen: Einheit und zugeordnete Buchungen ansehen. Bearbeiten: zusätzlich Buchungen zuordnen. Freigaben verwalten die Benutzer mit Vollzugriff auf das Objekt.'
+const PROPERTY_SHARE_TEXT = 'Lesen: nur ansehen. Bearbeiten: Einheiten pflegen und Buchungen zuordnen. Vollzugriff: zusätzlich Objekt und Freigaben verwalten.'
 
 type DialogState = { kind: 'edit' } | { kind: 'share' } | { kind: 'unit'; unit: Unit | null } | { kind: 'share-unit'; unit: Unit } | null
+
+/** An expense attributed to the property or a unit the user may edit, not managed by a module and no transfer. */
+function canTakeOver(property: Property, t: Transaction) {
+  if (t.transferId || t.source || !t.amount.startsWith('-')) return false
+  if (t.unitId) return atLeast(property.units.find((u) => u.id === t.unitId)?.myRole ?? null, 'EDITOR')
+  return t.propertyId === property.id && atLeast(property.myRole, 'EDITOR')
+}
 
 export function PropertyDetailPage() {
   const propertyId = Number(useParams().propertyId)
@@ -37,6 +44,19 @@ export function PropertyDetailPage() {
   const { data: transactions, isLoading: txLoading } = useTransactions({ propertyId, page, size: PAGE_SIZE })
   const [dialog, setDialog] = useState<DialogState>(null)
   const invalidate = useInvalidateProperties()
+  const { data: taken = [] } = useTakenTransactions(propertyId)
+  const invalidateFinances = useInvalidateFinances(propertyId)
+  const invalidateLedger = useInvalidateLedger()
+
+  const takeOver = useMutation({
+    mutationFn: (t: Transaction) =>
+      api(`/api/properties/${propertyId}/costs/from-transaction`, { method: 'POST', json: { transactionId: t.id } }),
+    onSuccess: async () => {
+      await Promise.all([invalidateFinances(), invalidateLedger()])
+      toast.success('Als Kosten übernommen.')
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  })
 
   const action = useMutation({
     mutationFn: ({ url }: { url: string; done: string }) => api(url, { method: 'POST' }),
@@ -178,7 +198,34 @@ export function PropertyDetailPage() {
         Zugeordnete Buchungen
         <Badge variant="secondary">nicht im Ergebnis</Badge>
       </h2>
-      <TransactionTable selectionKey={String(page)} items={transactions?.items ?? []} accounts={accounts} isLoading={txLoading} />
+      <p className="mb-3 text-sm text-muted-foreground">Ausgaben zählen im Ergebnis, sobald sie als Kosten übernommen sind.</p>
+      <TransactionTable
+        selectionKey={String(page)}
+        items={transactions?.items ?? []}
+        accounts={accounts}
+        isLoading={txLoading}
+        rowAction={(t) =>
+          taken.includes(t.id) ? (
+            <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <CheckIcon className="size-3" />
+              in Kosten
+            </span>
+          ) : (
+            canTakeOver(property, t) && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Als Kosten übernehmen"
+                title="Als Kosten übernehmen"
+                disabled={takeOver.isPending}
+                onClick={() => takeOver.mutate(t)}
+              >
+                <ReceiptTextIcon />
+              </Button>
+            )
+          )
+        }
+      />
       <Pagination page={page} size={PAGE_SIZE} total={transactions?.totalItems ?? 0} onChange={setPage} />
 
       {dialog?.kind === 'edit' && <PropertyDialog property={property} onClose={() => setDialog(null)} />}
