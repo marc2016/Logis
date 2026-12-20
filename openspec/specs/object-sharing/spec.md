@@ -12,6 +12,8 @@ Every share MUST give a user exactly one of the roles `OWNER`, `EDITOR` or `VIEW
 - `EDITOR` SHALL additionally be allowed to create, change and delete subordinate data, e.g. the transactions of an account.
 - `OWNER` SHALL additionally be allowed to change and archive the object itself and to manage its shares.
 
+The UI SHALL name the roles „Vollzugriff“ (`OWNER`), „Bearbeiten“ (`EDITOR`) and „Lesen“ (`VIEWER`).
+
 Without a share, an object MUST be invisible to a user. It MUST then be treated as nonexistent, i.e. answered with HTTP 404 instead of 403.
 
 #### Scenario: Without a share
@@ -72,7 +74,7 @@ An `OWNER` SHALL be able to change the role of an existing share and to revoke s
 
 #### Scenario: Last owner
 - **WHEN** Anna, as the only `OWNER`, tries to change their own role to `VIEWER` or give up their share
-- **THEN** the system rejects this with the message „Es muss mindestens einen Owner geben“
+- **THEN** the system rejects this with the message „Es muss mindestens einen Benutzer mit Vollzugriff geben“
 
 #### Scenario: Revoke a unit share
 - **WHEN** Anna, as `OWNER` of the property, revokes Carla's share on the unit "Whg. 2"
