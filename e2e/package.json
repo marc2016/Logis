@@ -10,6 +10,6 @@
     "@playwright/test": "1.56.1",
     "@types/node": "^22.10.0",
     "ical.js": "2.1.0",
-    "typescript": "~5.9.3"
+    "typescript": "~7.0.2"
   }
 }
