@@ -30,6 +30,9 @@ class CalendarLinksTest extends VacationRentalTest {
     @Autowired
     private CalendarLinkRepository links;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private JsonNode createLink(Actor actor, Long unitId, String name, boolean withGuests) throws Exception {
         var body = postJson("/api/vacationrental/calendar-links",
                 Map.of("unitId", unitId, "name", name, "withGuests", withGuests), actor.session())
@@ -141,6 +144,17 @@ class CalendarLinksTest extends VacationRentalTest {
         feed(path);
         mvc.perform(delete("/api/shares/property/" + property + "/" + dieter.id()).with(csrf()).session(anna.session()))
                 .andExpect(status().is2xxSuccessful());
+        mvc.perform(get(path)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void feedStopsWhenCreatorIsDisabled() throws Exception {
+        var anna = actor();
+        var property = singleUnitProperty(anna, "Haus Waldeck");
+        var unit = unitIds(property).getFirst();
+        var path = createLink(anna, unit, "Anna", true).get("path").asText();
+        feed(path);
+        jdbc.update("UPDATE core.users SET enabled = false WHERE id = ?", anna.id());
         mvc.perform(get(path)).andExpect(status().isNotFound());
     }
 
