@@ -1,7 +1,7 @@
 # Multi-arch: the build stage runs natively on the build machine (its output is platform-independent),
 # only the runtime stage is built per target platform. All base images exist for amd64 and arm64.
 
-FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -12,7 +12,7 @@ COPY src src
 RUN ./mvnw -q -B package -DskipTests \
     && cp target/logis-backend-*.jar /app.jar
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd --system --gid 10001 logis \
     && useradd --system --uid 10001 --gid logis --no-create-home --shell /usr/sbin/nologin logis \
     && mkdir -p /var/lib/logis/geoip && chown logis:logis /var/lib/logis/geoip
