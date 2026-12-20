@@ -27,7 +27,7 @@ import java.util.stream.Stream;
 public class SharingService {
 
     static final String NOT_FOUND = "Nicht gefunden";
-    static final String LAST_OWNER = "Es muss mindestens einen Owner geben";
+    static final String LAST_OWNER = "Es muss mindestens einen Benutzer mit Vollzugriff geben";
     static final String ROLE_NOT_ALLOWED = "Für Einheiten gibt es nur die Rollen Lesen und Bearbeiten";
 
     private final ObjectShareRepository shares;

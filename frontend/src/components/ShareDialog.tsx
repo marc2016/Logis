@@ -17,7 +17,7 @@ import { ledgerKeys, roleLabel, useShares, useUserSearch, type DirectoryUser, ty
 import { realestateKeys } from '@/core/realestate/api'
 
 const ROLES: ShareRole[] = ['VIEWER', 'EDITOR', 'OWNER']
-const DESCRIPTION = 'Lesen: nur ansehen. Bearbeiten: Buchungen erfassen und ändern. Owner: zusätzlich Konto und Freigaben verwalten.'
+const DESCRIPTION = 'Lesen: nur ansehen. Bearbeiten: Buchungen erfassen und ändern. Vollzugriff: zusätzlich Konto und Freigaben verwalten.'
 
 function RoleSelect({ value, onChange, roles, id, label }: { value: ShareRole; onChange: (r: ShareRole) => void; roles: ShareRole[]; id?: string; label?: string }) {
   return (
