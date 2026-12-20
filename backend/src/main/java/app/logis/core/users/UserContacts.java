@@ -9,7 +9,7 @@ import java.util.Optional;
 /**
  * Public API for modules: the own e-mail address and display name of the acting user, e.g. for a copy of a mail
  * they send (change utility-statement-mail) or to sign a mail text (change owner-use-request). Never used to look up
- * other users.
+ * other users' data; {@link #isActive} only tells whether an account still exists and is enabled.
  */
 @Service
 @NamedInterface("users")
@@ -30,5 +30,10 @@ public class UserContacts {
     /** The display name of the acting user, for signing texts they send themselves. */
     public String ownDisplayName(Long actingUserId) {
         return users.findById(actingUserId).map(User::getDisplayName).orElse("");
+    }
+
+    /** Whether the user exists and is not disabled, e.g. before serving a secret link they created. */
+    public boolean isActive(Long userId) {
+        return users.findById(userId).filter(User::isEnabled).isPresent();
     }
 }

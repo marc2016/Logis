@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowLeftRightIcon, HouseIcon, LinkIcon, PencilIcon, Trash2Icon } from 'lucide-react'
 import { Link } from 'react-router'
@@ -32,6 +32,8 @@ interface Props {
   isLoading?: boolean
   /** Identifies the shown page (filter, page number): when it changes, the selection is cleared. */
   selectionKey?: string
+  /** An extra action per row, e.g. „Als Kosten übernehmen“ on a property page. */
+  rowAction?: (t: Transaction) => ReactNode
 }
 
 /** The transaction as the update endpoint expects it, with one field changed. */
@@ -56,7 +58,7 @@ const managedSources: Record<string, { label: string; path: (id: number) => stri
   'longtermrental.tenancy': { label: 'Mietzahlung', path: (id) => `/dauervermietung/mietverhaeltnisse/${id}` },
 }
 
-export function TransactionTable({ items, accounts, showAccount = true, isLoading, selectionKey = '' }: Props) {
+export function TransactionTable({ items, accounts, showAccount = true, isLoading, selectionKey = '', rowAction }: Props) {
   const [editing, setEditing] = useState<Transaction | null>(null)
   const invalidate = useInvalidateLedger()
   const writable = writableAccounts(accounts)
@@ -181,6 +183,7 @@ export function TransactionTable({ items, accounts, showAccount = true, isLoadin
                   <Money amount={t.amount} />
                 </TableCell>
                 <TableCell className="text-right">
+                  {rowAction?.(t)}
                   {t.source && (
                     <Link
                       to={managedSources[t.source.type]?.path(t.source.id) ?? '#'}

@@ -2,6 +2,7 @@ package app.logis.core.realestate;
 
 import app.logis.core.documents.Documents;
 import app.logis.core.ledger.Categories;
+import app.logis.core.ledger.TransactionAttributions;
 import app.logis.core.web.ApiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,10 +28,12 @@ class PropertyCostService {
     private final PropertyAccess access;
     private final Categories categories;
     private final Documents documents;
+    private final TransactionAttributions attributions;
     private final Clock clock;
 
     PropertyCostService(PropertyCostRepository costs, UnitRepository units, PropertyAccess access,
-            Categories categories, Documents documents, Clock clock) {
+            Categories categories, Documents documents, TransactionAttributions attributions, Clock clock) {
+        this.attributions = attributions;
         this.costs = costs;
         this.units = units;
         this.access = access;
@@ -74,6 +77,61 @@ class PropertyCostService {
         var cost = new PropertyCost(propertyId, clock.instant());
         apply(view, cost, input);
         return costs.save(cost);
+    }
+
+    static final String TX_NOT_FOUND = "Transaktion nicht gefunden";
+    static final String TX_TAKEN = "Diese Transaktion ist bereits als Kosten erfasst.";
+    static final String TX_NOT_EXPENSE = "Nur Ausgaben können als Kosten übernommen werden.";
+
+    /**
+     * Takes over a transaction attributed to the property or one of its units as a cost (change cost-from-transaction):
+     * date, amount, expense category, counterparty and purpose; the allocation as suggested for the category.
+     */
+    PropertyCost createFromTransaction(Long userId, Long propertyId, Long transactionId) {
+        var view = access.require(propertyId, userId);
+        var tx = attributions.attributedTo(transactionId, propertyId, view.unitRoles().keySet())
+                .orElseThrow(() -> ApiException.notFound(TX_NOT_FOUND));
+        if (tx.transfer() || tx.managed() || tx.amount().signum() >= 0) {
+            throw ApiException.badRequest(TX_NOT_EXPENSE);
+        }
+        requireEditor(view, tx.unitId());
+        if (costs.existsByTransactionId(transactionId)) {
+            throw ApiException.conflict(TX_TAKEN);
+        }
+        var categoryId = expenseCategory(tx.categoryId());
+        var suggestion = suggestion(userId, propertyId, categoryId, tx.unitId() != null);
+        var note = tx.purpose() == null ? null
+                : tx.purpose().length() > 2000 ? tx.purpose().substring(0, 2000) : tx.purpose();
+        var counterparty = tx.counterparty() == null ? null
+                : tx.counterparty().length() > 128 ? tx.counterparty().substring(0, 128) : tx.counterparty();
+        var cost = new PropertyCost(propertyId, clock.instant());
+        apply(view, cost, new CostInput(tx.unitId(), tx.date(), tx.amount().negate(), categoryId, counterparty, note,
+                suggestion.allocation(), suggestion.meterKind(), suggestion.baseShare()));
+        cost.takeOver(transactionId);
+        try {
+            return costs.saveAndFlush(cost);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // Taken over at the same moment by someone else: the unique index decides.
+            throw ApiException.conflict(TX_TAKEN);
+        }
+    }
+
+    /** The ids of the transactions already taken over as costs of the property. */
+    @Transactional(readOnly = true)
+    java.util.List<Long> takenTransactions(Long userId, Long propertyId) {
+        access.require(propertyId, userId);
+        return costs.findTransactionIds(propertyId);
+    }
+
+    private Long expenseCategory(Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        try {
+            return categories.requireSelectableExpense(categoryId);
+        } catch (ApiException e) {
+            return null;
+        }
     }
 
     @Transactional(readOnly = true)

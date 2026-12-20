@@ -144,7 +144,7 @@ class SharingTest extends IntegrationTest {
         mvc.perform(patch(url(c) + "/" + c.owner().id()).with(csrf()).session(c.ownerSession())
                         .contentType("application/json").content("{\"role\":\"VIEWER\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Es muss mindestens einen Owner geben"));
+                .andExpect(jsonPath("$.detail").value("Es muss mindestens einen Benutzer mit Vollzugriff geben"));
         mvc.perform(delete(url(c) + "/" + c.owner().id()).with(csrf()).session(c.ownerSession()))
                 .andExpect(status().isConflict());
 

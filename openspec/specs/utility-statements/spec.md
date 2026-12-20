@@ -6,7 +6,6 @@ Utility statements of the long-term rental: the allocable costs of a property in
 
 ## Requirements
 
-
 ### Requirement: Draft of a utility statement
 A user with at least `EDITOR` on a property SHALL be able to start a utility statement for it with a period, by default the previous calendar year. The draft SHALL list the allocable costs of the property and its units dated in the period, with their keys, and one result per tenancy of a long-term unit of the property that overlaps the period. The draft SHALL always follow the current costs, units and tenancies, and SHALL name missing data that a key needs: a unit without living area for „nach Wohnfläche“, a tenancy without occupants for „nach Personen“.
 
@@ -21,7 +20,7 @@ A user with at least `EDITOR` on a property SHALL be able to start a utility sta
 ### Requirement: Distribution of costs
 Each cost SHALL be shared by its key over the days of the period:
 - „nach Wohnfläche“: in proportion to living area times days, over all units of the property;
-- „nach Personen“: in proportion to occupants times days of the tenancies, a vacant day of a long-term unit counting as one person;
+- „nach Personen“: in proportion to occupants times days of the tenancies, a vacant day of a long-term unit and every day of a unit that is not let long-term counting as one person;
 - „je Einheit gleich“: in proportion to days, each unit of the property counting once;
 - „umlagefähig“ on a unit: to the tenancies of that unit in proportion to their days.
 Days on which a long-term unit has no tenancy and units that are not let long-term SHALL be the owner's share. Shares SHALL be rounded to cents; the owner's share is the remainder.
@@ -37,6 +36,10 @@ Days on which a long-term unit has no tenancy and units that are not let long-te
 #### Scenario: Direct cost
 - **WHEN** the heating costs of „Whg. 2“ are 720,00 „umlagefähig“ on the unit and „Whg. 2“ is rented all year
 - **THEN** its tenant bears 720,00 of them and the tenant of „Whg. 1“ nothing
+
+#### Scenario: By occupants with a holiday flat
+- **WHEN** „Whg. 1“ is rented all year to 2 persons, „Whg. 2“ to 1 person, the property also has a holiday flat, and water costs 300,00 „nach Personen“
+- **THEN** the tenant of „Whg. 1“ bears 150,00, the tenant of „Whg. 2“ 75,00 and the owner 75,00
 
 ### Requirement: Result per tenancy
 For each tenancy the statement SHALL show its share per cost, the total share, the advance payments for utilities due by the rent history in the period prorated by days, and the result: an additional payment when the share is higher, a credit when it is lower.

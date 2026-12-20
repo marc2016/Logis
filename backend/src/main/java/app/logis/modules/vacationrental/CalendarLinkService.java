@@ -4,6 +4,7 @@ import app.logis.shared.GermanTime;
 import app.logis.core.modules.ConditionalOnLogisModule;
 import app.logis.core.realestate.UnitUsage;
 import app.logis.core.sharing.ShareRole;
+import app.logis.core.users.UserContacts;
 import app.logis.core.web.ApiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,11 +27,13 @@ class CalendarLinkService {
     private final BookingRepository bookings;
     private final RentalAccess access;
     private final OwnerLabelStore labels;
+    private final UserContacts contacts;
     private final Clock clock;
 
     CalendarLinkService(CalendarLinkRepository links, BookingRepository bookings, RentalAccess access,
-            OwnerLabelStore labels, Clock clock) {
+            OwnerLabelStore labels, UserContacts contacts, Clock clock) {
         this.labels = labels;
+        this.contacts = contacts;
         this.links = links;
         this.bookings = bookings;
         this.access = access;
@@ -72,10 +75,13 @@ class CalendarLinkService {
         links.delete(link);
     }
 
-    /** The feed of a link, or empty when the token is unknown or its creator lost access to the unit. */
+    /**
+     * The feed of a link, or empty when the token is unknown, its creator is disabled or lost access to the unit.
+     */
     @Transactional(readOnly = true)
     Optional<String> feed(String token) {
         return links.findByTokenHash(CalendarLink.hash(token))
+                .filter(link -> contacts.isActive(link.getCreatedBy()))
                 .filter(link -> access.role(link.getUnitId(), link.getCreatedBy()).isPresent())
                 .map(link -> {
                     var today = GermanTime.today(clock);

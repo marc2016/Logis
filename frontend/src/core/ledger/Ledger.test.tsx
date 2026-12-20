@@ -216,13 +216,13 @@ describe('Sharing', () => {
   })
 
   it('shows the message for the last owner', async () => {
-    mockApi(shareMocks('OWNER', { status: 409, body: { detail: 'Es muss mindestens einen Owner geben' } }))
+    mockApi(shareMocks('OWNER', { status: 409, body: { detail: 'Es muss mindestens einen Benutzer mit Vollzugriff geben' } }))
     renderApp('/finanzen/konten/1')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Freigeben' }))
     await user.click(await screen.findByRole('combobox', { name: 'Rolle von Anna Admin' }))
     await user.click(await screen.findByRole('option', { name: 'Lesen' }))
-    expect(await screen.findByText('Es muss mindestens einen Owner geben')).toBeInTheDocument()
+    expect(await screen.findByText('Es muss mindestens einen Benutzer mit Vollzugriff geben')).toBeInTheDocument()
   })
 
   it('shows a viewer only the list', async () => {
