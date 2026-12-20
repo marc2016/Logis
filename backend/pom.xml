@@ -20,6 +20,9 @@
         <java.version>21</java.version>
         <spring-modulith.version>1.4.14</spring-modulith.version>
         <totp.version>1.7.1</totp.version>
+        <!-- Spring Boot 3.5 no longer receives updates: newer patch releases with security fixes. -->
+        <tomcat.version>10.1.63</tomcat.version>
+        <postgresql.version>42.7.15</postgresql.version>
     </properties>
 
     <dependencyManagement>
@@ -105,13 +108,13 @@
         <dependency>
             <groupId>org.jsoup</groupId>
             <artifactId>jsoup</artifactId>
-            <version>1.23.2</version>
+            <version>1.24.1</version>
         </dependency>
         <dependency>
             <!-- Text of agency statement PDFs (change statement-mails). -->
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
-            <version>3.0.5</version>
+            <version>3.0.8</version>
         </dependency>
         <dependency>
             <groupId>com.anthropic</groupId>

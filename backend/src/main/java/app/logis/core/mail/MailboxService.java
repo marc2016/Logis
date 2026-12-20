@@ -47,6 +47,9 @@ class MailboxService {
         if (port < 1 || port > 65535) {
             throw ApiException.badRequest("Ungültiger Port.");
         }
+        if (internal(host)) {
+            throw ApiException.badRequest(UNREACHABLE);
+        }
         if (input.cutoffDate() == null) {
             throw ApiException.badRequest("Bitte einen Stichtag angeben.");
         }
@@ -55,7 +58,10 @@ class MailboxService {
         if (input.password() != null && !input.password().isEmpty()) {
             password = input.password();
         } else if (existing.isPresent() && existing.get().getHost().equalsIgnoreCase(host)
-                && existing.get().getUsername().equals(username)) {
+                && existing.get().getUsername().equals(username) && existing.get().getPort() == port
+                && existing.get().isUseTls() == useTls) {
+            // The stored password only goes back to the same server the same way; any other connection needs it
+            // typed again, so it never leaves unencrypted without the user's knowing.
             password = cipher.decrypt(existing.get().getPasswordEnc());
         } else {
             throw ApiException.badRequest("Bitte das Passwort angeben.");
@@ -70,6 +76,18 @@ class MailboxService {
                 input.enabled() == null || input.enabled());
         return mailboxes.save(mailbox);
     }
+
+    /** Services of the Logis installation itself and link-local addresses (cloud metadata) are no mail servers. */
+    static boolean internal(String host) {
+        var name = host.strip().toLowerCase(java.util.Locale.ROOT);
+        if (INTERNAL_HOSTS.contains(name)) {
+            return true;
+        }
+        return name.startsWith("169.254.") || name.startsWith("[fe80:") || name.startsWith("fe80:");
+    }
+
+    private static final java.util.Set<String> INTERNAL_HOSTS = java.util.Set.of("db", "backend", "frontend", "backup",
+            "metadata.google.internal");
 
     /** Only the owner calls this, through their own mailbox settings (design D1 of admin-mail-export). */
     Mailbox allowAdminExport(Long userId, boolean allowed) {

@@ -45,6 +45,7 @@ test('admin sets up outgoing mail, a user changes their address with a code', as
   const [codeMail] = await waitForMails(newAddress, 1)
   const code = /\b(\d{6})\b/.exec(codeMail.split(/\r?\n\r?\n/).slice(1).join('\n'))![1]
   await page.getByLabel('Bestätigungscode').fill(code)
+  await page.locator('#account-email-password').fill(user.password)
   await page.getByRole('button', { name: 'Bestätigen' }).click()
   await expect(page.getByText('E-Mail-Adresse geändert.')).toBeVisible()
   await expect(page.getByText(newAddress, { exact: true })).toBeVisible()

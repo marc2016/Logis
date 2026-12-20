@@ -200,6 +200,10 @@ function EditDialog({ agency, others, onClose }: { agency: Agency; others: Agenc
           </DialogDescription>
         </DialogHeader>
 
+        {!agency.editable && (
+          <p className="text-sm text-muted-foreground">Dieser Vermittler wird auch von anderen genutzt. Ändern kann ihn nur ein Admin.</p>
+        )}
+        <fieldset disabled={!agency.editable} className="contents">
         <form onSubmit={rename} className="space-y-2">
           <Label htmlFor="ag-name">Name</Label>
           <div className="flex gap-2">
@@ -287,9 +291,11 @@ function EditDialog({ agency, others, onClose }: { agency: Agency; others: Agenc
           </>
         )}
 
+        </fieldset>
+
         <FormError message={error} />
         <DialogFooter className="gap-2 sm:justify-between">
-          <div className="flex gap-2">
+          <fieldset disabled={!agency.editable} className="flex gap-2">
             {agency.archived ? (
               <Button variant="outline" onClick={() => call.mutate({ url: `${BASE}/${agency.id}/restore`, json: { version: agency.version }, done: 'Vermittler wiederhergestellt.' })}>
                 Wiederherstellen
@@ -307,7 +313,7 @@ function EditDialog({ agency, others, onClose }: { agency: Agency; others: Agenc
             >
               Löschen
             </ConfirmButton>
-          </div>
+          </fieldset>
           <Button variant="outline" onClick={onClose}>
             Schließen
           </Button>

@@ -8,7 +8,8 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.28-alpine
+# Unprivileged variant: nginx runs as user nginx (uid 101) and listens on 8080 instead of 80.
+FROM nginxinc/nginx-unprivileged:1.28-alpine
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY nginx/15-logis-real-ip.sh /docker-entrypoint.d/15-logis-real-ip.sh
 COPY --from=build /src/dist /usr/share/nginx/html

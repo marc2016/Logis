@@ -43,12 +43,16 @@ describe('My account', () => {
     mockApi({
       'GET /api/auth/me': authenticated(),
       'GET /api/modules': { body: [] },
-      'POST /api/account/recovery-codes': { body: { recoveryCodes: ['AAAAA-BBBBB', 'CCCCC-DDDDD'] } },
+      'POST /api/account/recovery-codes': (init) => {
+        expect(JSON.parse(String(init?.body))).toEqual({ currentPassword: 'geheim-passwort' })
+        return { body: { recoveryCodes: ['AAAAA-BBBBB', 'CCCCC-DDDDD'] } }
+      },
     })
     renderApp('/konto')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Neue Codes erzeugen' }))
     expect(screen.getByText('Alle bisherigen Codes werden dabei ungültig.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Aktuelles Passwort', { selector: '#recovery-password' }), 'geheim-passwort')
     await user.click(screen.getAllByRole('button', { name: 'Neue Codes erzeugen' }).at(-1)!)
     await waitFor(() => expect(screen.getByText('AAAAA-BBBBB')).toBeInTheDocument())
   })
@@ -127,13 +131,19 @@ describe('My account', () => {
 
     const code = await screen.findByLabelText('Bestätigungscode')
     await user.type(code, '000000')
+    await user.type(screen.getByLabelText('Aktuelles Passwort', { selector: '#account-email-password' }), 'geheim-passwort')
     await user.click(screen.getByRole('button', { name: 'Bestätigen' }))
     expect(await screen.findByText('Der Code ist ungültig oder abgelaufen.')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Bestätigungscode'), '123456')
+    await user.type(screen.getByLabelText('Aktuelles Passwort', { selector: '#account-email-password' }), 'geheim-passwort')
     await user.click(screen.getByRole('button', { name: 'Bestätigen' }))
     expect(await screen.findByText('anna.neu@example.org')).toBeInTheDocument()
-    expect(calls).toEqual([{ email: 'anna.neu@example.org' }, { code: '000000' }, { code: '123456' }])
+    expect(calls).toEqual([
+      { email: 'anna.neu@example.org' },
+      { code: '000000', currentPassword: 'geheim-passwort' },
+      { code: '123456', currentPassword: 'geheim-passwort' },
+    ])
   })
 
   it('cannot change the address without outgoing mail', async () => {

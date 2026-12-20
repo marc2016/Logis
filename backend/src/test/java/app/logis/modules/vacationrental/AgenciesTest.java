@@ -226,4 +226,33 @@ class AgenciesTest extends VacationRentalTest {
         assertThat(((Number) find(anna, id).get("bookingCount")).intValue()).isEqualTo(1);
         assertThat(((Number) find(bert, id).get("bookingCount")).intValue()).isZero();
     }
+
+    @Test
+    void onlyItsSoleUsersAndAdminsChangeAnAgency() throws Exception {
+        var anna = actor();
+        var bert = actor();
+        var unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();
+        var id = agency(anna, "Nur Anna");
+        var body = stay(unit, "2027-11-01", "2027-11-03");
+        body.put("agencyId", id);
+        book(anna, body).andExpect(status().isCreated());
+        assertThat(find(anna, id).get("editable")).isEqualTo(true);
+        assertThat(find(bert, id).get("editable")).isEqualTo(false);
+
+        var shared = "Der Vermittler wird auch von anderen genutzt und kann nur von einem Admin geändert werden";
+        rename(bert, id, "Umbenannt", version(bert, id)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value(shared));
+        postJson(BASE + "/" + id + "/aliases", Map.of("alias", "Fremder Name"), bert.session())
+                .andExpect(status().isForbidden());
+        var unused = agency(bert, "Bert unbenutzt");
+        postJson(BASE + "/" + unused + "/merge", Map.of("targetId", id), bert.session())
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(BASE + "/" + id).with(csrf()).session(bert.session())).andExpect(status().isForbidden());
+        rename(anna, id, "Annas Agentur", version(anna, id)).andExpect(status().isOk());
+
+        var admin = login(createUser(app.logis.core.users.Role.ADMIN, true));
+        mvc.perform(put(BASE + "/" + id).with(csrf()).session(admin).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("name", "Vom Admin", "version", version(anna, id)))))
+                .andExpect(status().isOk());
+    }
 }

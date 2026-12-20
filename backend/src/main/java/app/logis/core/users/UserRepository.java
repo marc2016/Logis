@@ -19,6 +19,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select count(u) > 0 from User u where lower(u.username) = lower(:username)")
     boolean existsByUsernameIgnoreCase(String username);
 
+    /** The user, locked for the rest of the transaction: one-time codes must not be used twice in parallel. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> lockById(Long id);
+
     /** Locks all active admins for the duration of the transaction (invariant "at least one admin"). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.role = app.logis.core.users.Role.ADMIN and u.enabled = true")

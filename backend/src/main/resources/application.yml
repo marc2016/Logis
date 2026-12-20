@@ -41,6 +41,8 @@ server:
       cookie:
         name: LOGIS_SESSION
         http-only: true
+        # Logis is served over HTTPS (TLS ends at the reverse proxy). false only for plain-http test stacks.
+        secure: ${LOGIS_SESSION_COOKIE_SECURE:true}
         same-site: lax
 
 management:

@@ -85,15 +85,21 @@ function ChangePasswordCard() {
 
 function RecoveryCodesCard() {
   const [codes, setCodes] = useState<string[] | null>(null)
+  const [password, setPassword] = useState('')
+  const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function regenerate() {
+  async function regenerate(e: FormEvent) {
+    e.preventDefault()
     setError(null)
+    setOpen(false)
     try {
-      const result = await api<{ recoveryCodes: string[] }>('/api/account/recovery-codes', { method: 'POST' })
+      const result = await api<{ recoveryCodes: string[] }>('/api/account/recovery-codes', { json: { currentPassword: password } })
       setCodes(result.recoveryCodes)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Ein unerwarteter Fehler ist aufgetreten.')
+    } finally {
+      setPassword('')
     }
   }
 
@@ -110,23 +116,27 @@ function RecoveryCodesCard() {
             <RecoveryCodes codes={codes} />
           </>
         ) : (
-          <Dialog>
+          <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setPassword('') }}>
             <DialogTrigger asChild>
               <Button variant="outline">Neue Codes erzeugen</Button>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Neue Wiederherstellungscodes erzeugen?</DialogTitle>
-                <DialogDescription>Alle bisherigen Codes werden dabei ungültig.</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="outline">Abbrechen</Button>
-                </DialogClose>
-                <DialogClose asChild>
-                  <Button onClick={regenerate}>Neue Codes erzeugen</Button>
-                </DialogClose>
-              </DialogFooter>
+              <form onSubmit={regenerate} className="space-y-4">
+                <DialogHeader>
+                  <DialogTitle>Neue Wiederherstellungscodes erzeugen?</DialogTitle>
+                  <DialogDescription>Alle bisherigen Codes werden dabei ungültig.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-2">
+                  <Label htmlFor="recovery-password">Aktuelles Passwort</Label>
+                  <Input id="recovery-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
+                </div>
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button type="button" variant="outline">Abbrechen</Button>
+                  </DialogClose>
+                  <Button type="submit" disabled={!password}>Neue Codes erzeugen</Button>
+                </DialogFooter>
+              </form>
             </DialogContent>
           </Dialog>
         )}

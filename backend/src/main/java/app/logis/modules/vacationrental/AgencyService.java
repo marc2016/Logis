@@ -4,6 +4,7 @@ import app.logis.core.mail.EmailAddress;
 import app.logis.core.modules.ConditionalOnLogisModule;
 import app.logis.core.web.ApiException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +33,7 @@ class AgencyService {
     static final String IN_USE = "Der Vermittler wird noch verwendet und kann nur archiviert werden";
     static final String REFS_COLLIDE = "Eine Buchungsnummer kommt bei beiden Vermittlern auf derselben Einheit vor";
     static final String STALE = "Der Vermittler wurde inzwischen geändert";
+    static final String SHARED = "Der Vermittler wird auch von anderen genutzt und kann nur von einem Admin geändert werden";
 
     private final AgencyRepository agencies;
     private final AgencyAliasRepository aliases;
@@ -50,7 +52,8 @@ class AgencyService {
         this.clock = clock;
     }
 
-    record AgencyDetails(Agency agency, List<AgencyAlias> aliases, long bookingCount) {
+    /** {@code editable}: the user may change the agency, see {@link #requireEditable}. */
+    record AgencyDetails(Agency agency, List<AgencyAlias> aliases, long bookingCount, boolean editable) {
     }
 
     // --- Reading -------------------------------------------------------------------------------
@@ -71,7 +74,7 @@ class AgencyService {
                 .sorted(Comparator.comparing((Agency a) -> a.getName().toLowerCase()))
                 .map(a -> new AgencyDetails(a, aliasesByAgency.getOrDefault(a.getId(), List.of()).stream()
                         .sorted(Comparator.comparing((AgencyAlias al) -> al.getAlias().toLowerCase()))
-                        .toList(), counts.getOrDefault(a.getId(), 0L)))
+                        .toList(), counts.getOrDefault(a.getId(), 0L), mayEdit(userId, a.getId())))
                 .toList();
     }
 
@@ -110,16 +113,18 @@ class AgencyService {
     }
 
     /** Sets or, when blank, clears the contact address for mails from owners (change owner-use-request). */
-    Agency setContactEmail(Long id, String rawEmail, Long version) {
+    Agency setContactEmail(Long userId, Long id, String rawEmail, Long version) {
         var agency = requireCurrent(id, version);
+        requireEditable(userId, id);
         agency.setContactEmail(rawEmail == null || rawEmail.isBlank() ? null
                 : EmailAddress.require(rawEmail, EmailAddress.INVALID));
         return agencies.saveAndFlush(agency);
     }
 
     /** Renaming keeps the previous name as a mail name, so later mails still find the agency. */
-    Agency rename(Long id, String rawName, Long version) {
+    Agency rename(Long userId, Long id, String rawName, Long version) {
         var agency = requireCurrent(id, version);
+        requireEditable(userId, id);
         var name = name(rawName);
         if (name.equals(agency.getName())) {
             return agency;
@@ -139,14 +144,16 @@ class AgencyService {
         return agencies.saveAndFlush(agency);
     }
 
-    Agency setArchived(Long id, boolean archived, Long version) {
+    Agency setArchived(Long userId, Long id, boolean archived, Long version) {
         var agency = requireCurrent(id, version);
+        requireEditable(userId, id);
         agency.setArchived(archived);
         return agencies.saveAndFlush(agency);
     }
 
-    void addAlias(Long id, String rawAlias) {
+    void addAlias(Long userId, Long id, String rawAlias) {
         var agency = agencies.findById(id).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
+        requireEditable(userId, id);
         var alias = text(rawAlias, AgencyAlias.MAX_LENGTH, "Der Name");
         if (alias == null) {
             throw ApiException.badRequest("Bitte einen Namen angeben.");
@@ -161,8 +168,9 @@ class AgencyService {
         aliases.saveAndFlush(new AgencyAlias(agency.getId(), alias));
     }
 
-    void removeAlias(Long id, Long aliasId) {
+    void removeAlias(Long userId, Long id, Long aliasId) {
         var agency = agencies.findById(id).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
+        requireEditable(userId, id);
         var alias = aliases.findById(aliasId).filter(a -> a.getAgencyId().equals(id))
                 .orElseThrow(() -> ApiException.notFound("Name nicht gefunden"));
         if (alias.getAlias().equalsIgnoreCase(agency.getName())) {
@@ -172,12 +180,14 @@ class AgencyService {
     }
 
     /** Moves bookings, unit mappings and mail names to the target and deletes the source (design.md D5). */
-    Agency merge(Long sourceId, Long targetId) {
+    Agency merge(Long userId, Long sourceId, Long targetId) {
         if (sourceId.equals(targetId)) {
             throw ApiException.badRequest("Ein Vermittler kann nicht mit sich selbst zusammengeführt werden");
         }
         var source = agencies.findById(sourceId).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
         var target = agencies.findById(targetId).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
+        requireEditable(userId, sourceId);
+        requireEditable(userId, targetId);
         if (bookings.refsCollide(sourceId, targetId)) {
             throw ApiException.conflict(REFS_COLLIDE);
         }
@@ -200,8 +210,9 @@ class AgencyService {
         return target;
     }
 
-    void delete(Long id) {
+    void delete(Long userId, Long id) {
         var agency = agencies.findById(id).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
+        requireEditable(userId, id);
         if (bookings.existsByAgencyId(id) || mappings.existsByAgencyId(id)) {
             throw ApiException.conflict(IN_USE);
         }
@@ -245,6 +256,38 @@ class AgencyService {
     }
 
     // --- Helpers -------------------------------------------------------------------------------
+
+    /**
+     * Agencies are shared reference data: changes affect every booking, unit mapping and mail import that uses the
+     * agency. A user may change an agency only while it is used solely by units they can edit and by their own unit
+     * mappings; otherwise only an admin may (spec agencies).
+     */
+    private void requireEditable(Long userId, Long agencyId) {
+        if (!mayEdit(userId, agencyId)) {
+            throw ApiException.forbidden(SHARED);
+        }
+    }
+
+    private boolean mayEdit(Long userId, Long agencyId) {
+        if (signedInAsAdmin()) {
+            return true;
+        }
+        if (mappings.findByAgencyId(agencyId).stream().anyMatch(m -> !m.getOwnerUserId().equals(userId))) {
+            return false;
+        }
+        var units = bookings.unitIdsByAgency(agencyId);
+        if (units.isEmpty()) {
+            return true;
+        }
+        var roles = access.visibleUnits(userId);
+        return units.stream().allMatch(unit -> RentalAccess.canEdit(roles.get(unit)));
+    }
+
+    /** The admin area's role of the current request; a session restored by a remembered device does not have it. */
+    private static boolean signedInAsAdmin() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
 
     private Agency requireCurrent(Long id, Long version) {
         var agency = agencies.findById(id).orElseThrow(() -> ApiException.notFound(NOT_FOUND));

@@ -145,7 +145,7 @@ class PasskeysTest extends IntegrationTest {
     }
 
     @Test
-    void disabledAndLockedUsersAreRejected() throws Exception {
+    void disabledUsersAreRejectedLockedUsersSignIn() throws Exception {
         var anna = createUser(Role.USER, true);
         var device = addPasskey(anna, login(anna), "MacBook");
         var user = users.findById(anna.id()).orElseThrow();
@@ -160,8 +160,9 @@ class PasskeysTest extends IntegrationTest {
         user.setLockedUntil(clock.instant().plus(Duration.ofMinutes(5)));
         users.save(user);
         attempt = startSignIn();
-        finishSignIn(attempt, device.signIn(attempt.options(), true)).andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.detail").value("Zu viele Fehlversuche, bitte später erneut versuchen"));
+        // Wrong passwords of someone else must not keep the owner of the passkey out.
+        finishSignIn(attempt, device.signIn(attempt.options(), true)).andExpect(status().isOk());
+        assertThat(users.findById(anna.id()).orElseThrow().getLockedUntil()).isNull();
     }
 
     @Test

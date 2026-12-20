@@ -91,7 +91,9 @@ class AuthFlowService {
     }
 
     StepResult verifySecondFactor(Long userId, String code, String ip) {
-        var user = load(userId);
+        // Locked, so that a TOTP step or a recovery code checked in parallel counts only once.
+        var user = users.lockById(userId)
+                .orElseThrow(() -> ApiException.unauthorized("Die Anmeldung ist abgelaufen. Bitte erneut anmelden."));
         requireNotLocked(user, ip, "TOTP");
         var input = code == null ? "" : code.trim();
         boolean ok;
@@ -125,12 +127,12 @@ class AuthFlowService {
     static final String PASSKEY_FAILED = "Anmeldung mit Passkey fehlgeschlagen";
 
     /**
-     * A passkey signs a known user in completely, unless the user is locked or disabled; a disabled user counts as a
-     * failed attempt (design.md D4 of passkeys).
+     * A passkey signs a known user in completely, unless the user is disabled; a disabled user counts as a failed
+     * attempt (design.md D4 of passkeys). A lockout does not stop a passkey: it cannot be guessed, and otherwise
+     * anyone who knows a username could keep its owner out with wrong passwords.
      */
     StepResult signInWithPasskey(Long userId, String ip) {
         var user = load(userId);
-        requireNotLocked(user, ip, "PASSKEY");
         if (!user.isEnabled()) {
             attempts.recordFailure(user, ip, "PASSKEY");
             throw ApiException.unauthorized(PASSKEY_FAILED);

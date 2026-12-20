@@ -24,6 +24,7 @@ export function EmailCard() {
   const { data } = useQuery({ queryKey: emailKey, queryFn: () => api<AccountEmail>('/api/account/email') })
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   // „Andere Adresse“ shows the address form again while a code is pending.
   const [otherAddress, setOtherAddress] = useState(false)
@@ -40,16 +41,18 @@ export function EmailCard() {
     onError: (err) => setError(errorMessage(err)),
   })
   const confirm = useMutation({
-    mutationFn: () => api<AccountEmail>('/api/account/email/confirm', { json: { code } }),
+    mutationFn: () => api<AccountEmail>('/api/account/email/confirm', { json: { code, currentPassword: password } }),
     onSuccess: async (result) => {
       setEmail('')
       setCode('')
+      setPassword('')
       queryClient.setQueryData(emailKey, result)
       await queryClient.invalidateQueries({ queryKey: sessionQueryKey })
       toast.success('E-Mail-Adresse geändert.')
     },
     onError: (err) => {
       setCode('')
+      setPassword('')
       setError(errorMessage(err))
     },
   })
@@ -107,7 +110,19 @@ export function EmailCard() {
                 className="max-w-32"
                 required
               />
-              <Button type="submit" disabled={confirm.isPending || code.length !== 6}>
+            </div>
+            <Label htmlFor="account-email-password">Aktuelles Passwort</Label>
+            <div className="flex flex-wrap gap-2">
+              <Input
+                id="account-email-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="max-w-xs"
+                required
+              />
+              <Button type="submit" disabled={confirm.isPending || code.length !== 6 || !password}>
                 Bestätigen
               </Button>
             </div>

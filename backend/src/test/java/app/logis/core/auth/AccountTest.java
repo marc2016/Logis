@@ -41,9 +41,13 @@ class AccountTest extends IntegrationTest {
     void regeneratingRecoveryCodesInvalidatesOldOnes() throws Exception {
         var user = createUser(Role.USER, true);
         var session = login(user);
-        List<String> oldCodes = JsonPath.read(postJson("/api/account/recovery-codes", Map.of(), session)
+        postJson("/api/account/recovery-codes", Map.of(), session).andExpect(status().isBadRequest());
+        postJson("/api/account/recovery-codes", Map.of("currentPassword", "wrong-password"), session)
+                .andExpect(status().isBadRequest());
+        List<String> oldCodes = JsonPath.read(postJson("/api/account/recovery-codes",
+                Map.of("currentPassword", user.password()), session)
                 .andReturn().getResponse().getContentAsString(), "$.recoveryCodes");
-        postJson("/api/account/recovery-codes", Map.of(), session)
+        postJson("/api/account/recovery-codes", Map.of("currentPassword", user.password()), session)
                 .andExpect(jsonPath("$.recoveryCodes", hasSize(10)));
 
         clock.advance(Duration.ofSeconds(31));

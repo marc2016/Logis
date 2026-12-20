@@ -24,6 +24,13 @@ logis:
       base-duration: 5s
       max-duration: 30s
 
+server:
+  servlet:
+    session:
+      cookie:
+        # The Vite dev server runs on http://localhost.
+        secure: false
+
 # Management/health locally on a free random port (8081 is often taken; Docker uses 8081 in the container).
 management:
   server:

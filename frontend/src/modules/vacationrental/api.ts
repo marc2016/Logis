@@ -61,6 +61,8 @@ export interface Agency {
   version: number
   aliases: { id: number; alias: string }[]
   bookingCount: number
+  /** Only the sole users of an agency (and admins) may change it; it is shared reference data. */
+  editable: boolean
 }
 
 /** A guest stay or the owner's own use of the unit („Eigenbelegung“). */

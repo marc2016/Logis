@@ -145,13 +145,15 @@ function EditUserDialog({ user, onClose }: { user: AdminUser; onClose: () => voi
   const [email, setEmail] = useState(user.email ?? '')
   const [role, setRole] = useState<Role>(user.role)
   const [error, setError] = useState<string | null>(null)
+  // Once the user has signed up, only they change their address (password reset links go there).
+  const emailLocked = user.email !== null && !user.invitationPending
 
   const update = useMutation({
     mutationFn: () =>
       api<AdminUser>(`/api/admin/users/${user.id}`, {
         method: 'PATCH',
         // An empty field leaves a missing address missing; an address set by an admin needs no confirmation.
-        json: { displayName, role, ...(email.trim() ? { email } : {}) },
+        json: { displayName, role, ...(!emailLocked && email.trim() ? { email } : {}) },
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: usersKey })
@@ -181,7 +183,12 @@ function EditUserDialog({ user, onClose }: { user: AdminUser; onClose: () => voi
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-email">E-Mail-Adresse</Label>
-            <Input id="edit-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="noch keine hinterlegt" />
+            <Input id="edit-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="noch keine hinterlegt" readOnly={emailLocked} aria-describedby={emailLocked ? 'edit-email-hint' : undefined} />
+            {emailLocked && (
+              <p id="edit-email-hint" className="text-xs text-muted-foreground">
+                Die Adresse ändert {user.displayName || user.username} selbst unter „Mein Konto“.
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="role">Rolle</Label>

@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ class EmailChangeService {
 
     static final String NOT_SET_UP = "Der E-Mail-Versand ist nicht eingerichtet. Bitte wende dich an einen Admin.";
     static final String INVALID_CODE = "Der Code ist ungültig oder abgelaufen.";
+    static final String WRONG_PASSWORD = "Das aktuelle Passwort ist falsch.";
     static final String SEND_FAILED = "Die Bestätigungsmail konnte nicht gesendet werden";
     static final String CODE_SUBJECT = "Bestätigungscode für Logis";
     static final String CHANGED_SUBJECT = "Deine E-Mail-Adresse in Logis wurde geändert.";
@@ -36,9 +38,11 @@ class EmailChangeService {
     private final MailSender mail;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final PasswordEncoder encoder;
     private final SecureRandom random = new SecureRandom();
 
-    EmailChangeService(UserRepository users, MailSender mail, JdbcTemplate jdbc, Clock clock) {
+    EmailChangeService(UserRepository users, MailSender mail, JdbcTemplate jdbc, Clock clock, PasswordEncoder encoder) {
+        this.encoder = encoder;
         this.users = users;
         this.mail = mail;
         this.jdbc = jdbc;
@@ -86,7 +90,7 @@ class EmailChangeService {
      * {@code noRollbackFor}).
      */
     @Transactional(noRollbackFor = ApiException.class)
-    String confirm(Long userId, String code) {
+    String confirm(Long userId, String code, String currentPassword) {
         var pending = jdbc.query("SELECT new_email, code_hash, expires_at, attempts FROM core.email_changes "
                         + "WHERE user_id = ? FOR UPDATE",
                 (rs, i) -> new Pending(rs.getString(1), rs.getBytes(2), rs.getTimestamp(3).toInstant(), rs.getInt(4)),
@@ -95,12 +99,18 @@ class EmailChangeService {
                 || pending.get().attempts() >= MAX_ATTEMPTS) {
             throw ApiException.badRequest(INVALID_CODE);
         }
+        // The code proves the new address, the password the person: a session alone must not move the account
+        // to another address. A wrong password counts as an attempt as well.
+        var user = users.findById(userId).orElseThrow();
+        if (currentPassword == null || !encoder.matches(currentPassword, user.getPasswordHash())) {
+            jdbc.update("UPDATE core.email_changes SET attempts = attempts + 1 WHERE user_id = ?", userId);
+            throw ApiException.badRequest(WRONG_PASSWORD);
+        }
         var input = code == null ? "" : code.strip();
         if (!MessageDigest.isEqual(hash(userId, input), pending.get().codeHash())) {
             jdbc.update("UPDATE core.email_changes SET attempts = attempts + 1 WHERE user_id = ?", userId);
             throw ApiException.badRequest(INVALID_CODE);
         }
-        var user = users.findById(userId).orElseThrow();
         var old = user.getEmail();
         var address = pending.get().newEmail();
         user.setEmail(address);

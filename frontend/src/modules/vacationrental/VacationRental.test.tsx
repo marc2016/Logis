@@ -117,7 +117,7 @@ describe('Owner use', () => {
 })
 
 describe('Agencies on bookings', () => {
-  const agency = { id: 3, name: 'Fewo & Meer', contactEmail: null, archived: false, version: 0, aliases: [{ id: 30, alias: 'Fewo & Meer' }], bookingCount: 1 }
+  const agency = { id: 3, name: 'Fewo & Meer', contactEmail: null, archived: false, version: 0, aliases: [{ id: 30, alias: 'Fewo & Meer' }], bookingCount: 1, editable: true }
 
   it('creates a new agency from the booking dialog and saves it on the booking', async () => {
     let createdAgency: Record<string, unknown> | undefined
@@ -128,7 +128,7 @@ describe('Agencies on bookings', () => {
       'GET /api/vacationrental/bookings': { body: bookingPage([]) },
       'POST /api/vacationrental/agencies': (init) => {
         createdAgency = JSON.parse(String(init?.body))
-        return { status: 201, body: { id: 4, name: 'Ferienbüro Nord', contactEmail: null, archived: false, version: 0, aliases: [], bookingCount: 0 } }
+        return { status: 201, body: { id: 4, name: 'Ferienbüro Nord', contactEmail: null, archived: false, version: 0, aliases: [], bookingCount: 0, editable: true } }
       },
       'POST /api/vacationrental/bookings': (init) => {
         created = JSON.parse(String(init?.body))

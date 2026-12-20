@@ -14,9 +14,10 @@ const vvv: Agency = {
   version: 2,
   aliases: [{ id: 50, alias: 'VVV-Stadt- und Citymarketing Talstadt e.V.' }],
   bookingCount: 1,
+  editable: true,
 }
-const holidu: Agency = { id: 6, name: 'Holidu', contactEmail: null, archived: false, version: 0, aliases: [{ id: 60, alias: 'Holidu' }], bookingCount: 3 }
-const holiduDe: Agency = { id: 7, name: 'holidu.de', contactEmail: null, archived: false, version: 0, aliases: [{ id: 70, alias: 'holidu.de' }], bookingCount: 1 }
+const holidu: Agency = { id: 6, name: 'Holidu', contactEmail: null, archived: false, version: 0, aliases: [{ id: 60, alias: 'Holidu' }], bookingCount: 3, editable: true }
+const holiduDe: Agency = { id: 7, name: 'holidu.de', contactEmail: null, archived: false, version: 0, aliases: [{ id: 70, alias: 'holidu.de' }], bookingCount: 1, editable: true }
 
 const base = {
   'GET /api/auth/me': authenticated(),
@@ -45,6 +46,18 @@ describe('Agencies page', () => {
     await user.type(name, 'VVV Talstadt')
     await user.click(within(dialog).getByRole('button', { name: 'Umbenennen' }))
     await waitFor(() => expect(body).toEqual({ name: 'VVV Talstadt', version: 2 }))
+  })
+
+  it('leaves an agency others use to admins', async () => {
+    mockApi({ ...base, 'GET /api/vacationrental/agencies': { body: [{ ...holidu, editable: false }] } })
+    renderApp('/ferienvermietung/vermittler')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Holidu bearbeiten' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Dieser Vermittler wird auch von anderen genutzt. Ändern kann ihn nur ein Admin.')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Name')).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Archivieren' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Schließen' })).toBeEnabled()
   })
 
   it('saves, shows and clears the contact address', async () => {

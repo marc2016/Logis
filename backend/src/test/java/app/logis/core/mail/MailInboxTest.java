@@ -127,6 +127,26 @@ class MailInboxTest extends IntegrationTest {
     }
 
     @Test
+    void storedPasswordOnlyGoesBackTheSameWay() throws Exception {
+        var body = new HashMap<String, Object>(Map.of("host", "localhost", "port", greenMail.getImap().getPort() + 1,
+                "username", "anna", "folder", "INBOX", "useTls", false, "cutoffDate", "2026-11-01"));
+        mvc.perform(put("/api/mail/mailbox").with(csrf()).session(session).contentType("application/json")
+                        .content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("Bitte das Passwort angeben."));
+        body.put("useTls", true);
+        body.put("port", greenMail.getImap().getPort());
+        mvc.perform(put("/api/mail/mailbox").with(csrf()).session(session).contentType("application/json")
+                        .content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("Bitte das Passwort angeben."));
+        body.put("host", "db");
+        body.put("password", "geheim");
+        mvc.perform(put("/api/mail/mailbox").with(csrf()).session(session).contentType("application/json")
+                        .content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Das Postfach ist nicht erreichbar oder die Anmeldung ist fehlgeschlagen"));
+    }
+
+    @Test
     void handlersCutOffAndDedup() throws Exception {
         deliver("Stub eins", "2026-11-05T10:00:00Z");
         deliver("Unbekannt", "2026-11-05T10:00:00Z");

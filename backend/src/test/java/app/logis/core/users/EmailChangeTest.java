@@ -79,7 +79,7 @@ class EmailChangeTest extends IntegrationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions confirm(String code) throws Exception {
-        return postJson("/api/account/email/confirm", Map.of("code", code), session);
+        return postJson("/api/account/email/confirm", Map.of("code", code, "currentPassword", anna.password()), session);
     }
 
     private static String wrong(String code) {
@@ -120,6 +120,18 @@ class EmailChangeTest extends IntegrationTest {
         // Now even the right code is refused.
         confirm(code).andExpect(status().isBadRequest());
         getWith("/api/account/email", session).andExpect(jsonPath("$.email").value("anna@example.org"));
+    }
+
+    @Test
+    void confirmationNeedsTheCurrentPassword() throws Exception {
+        request("anna.neu@example.org").andExpect(status().isNoContent());
+        var code = lastCode("anna.neu@example.org");
+        postJson("/api/account/email/confirm", Map.of("code", code), session).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Das aktuelle Passwort ist falsch."));
+        postJson("/api/account/email/confirm", Map.of("code", code, "currentPassword", "wrong-password"), session)
+                .andExpect(status().isBadRequest());
+        getWith("/api/account/email", session).andExpect(jsonPath("$.email").value("anna@example.org"));
+        confirm(code).andExpect(status().isOk()).andExpect(jsonPath("$.email").value("anna.neu@example.org"));
     }
 
     @Test
@@ -173,7 +185,9 @@ class EmailChangeTest extends IntegrationTest {
         session = login(bert);
         getWith("/api/auth/me", session).andExpect(jsonPath("$.user.emailMissing").value(true));
         request("bert@example.org").andExpect(status().isNoContent());
-        confirm(lastCode("bert@example.org")).andExpect(status().isOk());
+        postJson("/api/account/email/confirm",
+                Map.of("code", lastCode("bert@example.org"), "currentPassword", bert.password()), session)
+                .andExpect(status().isOk());
         getWith("/api/auth/me", session).andExpect(jsonPath("$.user.emailMissing").value(false));
         // No old address: no notice.
         assertThat(mailsTo("bert@example.org")).hasSize(1);

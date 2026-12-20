@@ -285,7 +285,7 @@ describe('Picking an owner use in the calendar', () => {
       ...base,
       ...years(bookings),
       'GET /api/vacationrental/units': { body: [unit] },
-      'GET /api/vacationrental/agencies': { body: [{ ...fewo, contactEmail: null, version: 0, aliases: [], bookingCount: 1 }] },
+      'GET /api/vacationrental/agencies': { body: [{ ...fewo, contactEmail: null, version: 0, aliases: [], bookingCount: 1, editable: true }] },
       'GET /api/vacationrental/units/70/owner-labels': { body: [] },
       'POST /api/vacationrental/bookings': (init) => {
         posted.push(JSON.parse(String(init?.body)))

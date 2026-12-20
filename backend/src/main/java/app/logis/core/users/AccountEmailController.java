@@ -23,7 +23,7 @@ class AccountEmailController {
     record ChangeRequest(String email) {
     }
 
-    record ConfirmRequest(String code) {
+    record ConfirmRequest(String code, String currentPassword) {
     }
 
     @GetMapping
@@ -39,7 +39,7 @@ class AccountEmailController {
 
     @PostMapping("/confirm")
     EmailChangeService.EmailView confirm(@RequestBody ConfirmRequest body, @AuthenticationPrincipal LogisPrincipal me) {
-        changes.confirm(me.userId(), body.code());
+        changes.confirm(me.userId(), body.code(), body.currentPassword());
         return changes.view(me.userId());
     }
 }

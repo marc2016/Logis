@@ -82,7 +82,7 @@ class AdminUsersTest extends IntegrationTest {
     void resetTotpForcesReenrollmentAndKillsRecoveryCodes() throws Exception {
         var user = createUser(Role.USER, true);
         var userSession = login(user);
-        var codesJson = postJson("/api/account/recovery-codes", Map.of(), userSession)
+        var codesJson = postJson("/api/account/recovery-codes", Map.of("currentPassword", user.password()), userSession)
                 .andReturn().getResponse().getContentAsString();
         String recovery = com.jayway.jsonpath.JsonPath.read(codesJson, "$.recoveryCodes[0]");
 

@@ -119,6 +119,12 @@ class UserInvitationsTest extends IntegrationTest {
         getWith("/api/admin/users", admin)
                 .andExpect(jsonPath("$[?(@.id == " + id + ")].invitationPending").value(false));
         postJson("/api/admin/users/" + id + "/resend-invitation", Map.of(), admin).andExpect(status().isConflict());
+        // From now on only the user changes the address that reset links go to; the same address is still fine.
+        patchJson("/api/admin/users/" + id, Map.of("email", "fremd@example.org"), admin)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Die E-Mail-Adresse ändert die Person selbst unter „Mein Konto“."));
+        patchJson("/api/admin/users/" + id, Map.of("email", name + "@example.org", "displayName", "Erika M."), admin)
+                .andExpect(status().isOk());
 
         var session = passwordStep(new TestUser(id, name, "mein-eigenes-pw-1", null));
         getWith("/api/auth/me", session).andExpect(jsonPath("$.stage").value("TOTP_ENROLLMENT_REQUIRED"));

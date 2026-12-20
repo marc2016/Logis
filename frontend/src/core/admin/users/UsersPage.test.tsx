@@ -109,6 +109,25 @@ describe('User management', () => {
     await waitFor(() => expect(body).toEqual({ displayName: 'Bert', role: 'USER', email: 'bert@example.org' }))
   })
 
+  it('leaves the address of a signed-up user to that user', async () => {
+    let body: unknown
+    setup({
+      'GET /api/admin/users': { body: [admin, { ...admin, id: 2, username: 'erika', displayName: 'Erika Musterfrau', email: 'erika@example.org', role: 'USER' }] },
+      'PATCH /api/admin/users/2': (init) => {
+        body = JSON.parse(String(init?.body))
+        return { body: {} }
+      },
+    })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Aktionen für erika' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Bearbeiten' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('E-Mail-Adresse')).toHaveAttribute('readonly')
+    expect(within(dialog).getByText('Die Adresse ändert Erika Musterfrau selbst unter „Mein Konto“.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(body).toEqual({ displayName: 'Erika Musterfrau', role: 'USER' }))
+  })
+
   it('shows the message for a duplicate username', async () => {
     setup({ 'POST /api/admin/users': { status: 409, body: { detail: 'Benutzername ist bereits vergeben' } } })
     const dialog = await openCreateDialog()

@@ -3,7 +3,10 @@ package app.logis.core.users;
 import app.logis.core.auth.PasskeyService;
 import app.logis.core.auth.RecoveryCodeService;
 import app.logis.core.mail.EmailAddress;
+import app.logis.core.mail.MailSender;
 import app.logis.core.web.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,6 +24,9 @@ import java.util.Objects;
 class UserAdminService {
 
     static final String LAST_ADMIN = "Es muss mindestens ein aktiver Admin bestehen bleiben";
+    static final String TOTP_RESET_SUBJECT = "Deine Zwei-Faktor-Anmeldung in Logis wurde zurückgesetzt";
+    private static final Logger log = LoggerFactory.getLogger(UserAdminService.class);
+    static final String EMAIL_OWNED = "Die E-Mail-Adresse ändert die Person selbst unter „Mein Konto“.";
 
     private final UserRepository users;
     private final PasswordEncoder encoder;
@@ -29,9 +35,11 @@ class UserAdminService {
     private final Clock clock;
     private final ApplicationEventPublisher events;
     private final PasswordLinks links;
+    private final MailSender mail;
 
     UserAdminService(UserRepository users, PasswordEncoder encoder, RecoveryCodeService recoveryCodes, PasskeyService passkeys, Clock clock,
-            ApplicationEventPublisher events, PasswordLinks links) {
+            ApplicationEventPublisher events, PasswordLinks links, MailSender mail) {
+        this.mail = mail;
         this.links = links;
         this.passkeys = passkeys;
         this.users = users;
@@ -86,6 +94,13 @@ class UserAdminService {
         var user = load(id);
         // An address set by an admin takes effect without confirmation.
         var address = email == null ? null : EmailAddress.require(email, EmailAddress.INVALID);
+        // Reset links go to this address, so an admin who could change it could take the account over. An admin
+        // may only add a missing address or correct it while the invitation is still open; afterwards the user
+        // changes it under „Mein Konto“, with a code and their password.
+        if (address != null && user.getEmail() != null && !address.equalsIgnoreCase(user.getEmail())
+                && !links.pendingInvitations().contains(id)) {
+            throw ApiException.conflict(EMAIL_OWNED);
+        }
         if (enabled != null && !enabled && Objects.equals(actingUserId, id)) {
             throw ApiException.badRequest("Du kannst dein eigenes Konto nicht deaktivieren.");
         }
@@ -103,7 +118,7 @@ class UserAdminService {
         if (role != null) {
             user.setRole(role);
         }
-        if (address != null) {
+        if (address != null && !address.equalsIgnoreCase(user.getEmail())) {
             user.setEmail(address);
         }
         if (enabled != null && enabled != user.isEnabled()) {
@@ -135,7 +150,27 @@ class UserAdminService {
         recoveryCodes.deleteAll(user.getId());
         passkeys.deleteAll(user.getId());
         user.invalidateSessions();
+        notifyTotpReset(user);
         return user;
+    }
+
+    /** Best effort: the user learns of the reset even if it was not them who asked for it. */
+    private void notifyTotpReset(User user) {
+        if (user.getEmail() == null || !mail.configured()) {
+            return;
+        }
+        try {
+            mail.send(user.getEmail(), TOTP_RESET_SUBJECT, """
+                    Hallo %s,
+
+                    ein Admin hat deine Zwei-Faktor-Anmeldung in Logis zurückgesetzt. Bei der nächsten Anmeldung richtest \
+                    du sie neu ein; alle Wiederherstellungscodes und Passkeys gelten nicht mehr.
+
+                    Wenn du das nicht veranlasst hast, melde dich bitte umgehend bei einem Admin.
+                    """.formatted(user.getDisplayName()));
+        } catch (RuntimeException ex) {
+            log.warn("Notice about the reset second factor could not be sent: {}", ex.getMessage());
+        }
     }
 
     private User load(Long id) {

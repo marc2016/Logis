@@ -31,6 +31,9 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 
     boolean existsByAgencyId(Long agencyId);
 
+    @Query("select distinct b.unitId from Booking b where b.agencyId = :agencyId")
+    List<Long> unitIdsByAgency(Long agencyId);
+
     /** True if a booking of each agency has the same number on the same unit. */
     @Query("select count(a) > 0 from Booking a, Booking b where a.agencyId = :sourceId and b.agencyId = :targetId "
             + "and a.unitId = b.unitId and lower(a.externalRef) = lower(b.externalRef)")

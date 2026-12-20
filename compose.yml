@@ -12,13 +12,13 @@ services:
       LOGIS_TRUSTED_PROXIES: ${LOGIS_TRUSTED_PROXIES:-}
     ports:
       # The only published port. Default: local only, for the reverse proxy.
-      - "${LOGIS_BIND:-127.0.0.1}:${LOGIS_PORT:-8080}:80"
+      - "${LOGIS_BIND:-127.0.0.1}:${LOGIS_PORT:-8080}:8080"
     networks: [edge, internal]
     depends_on:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -41,6 +41,8 @@ services:
       LOGIS_ANTHROPIC_API_KEY: ${LOGIS_ANTHROPIC_API_KEY:-}
       LOGIS_AI_MODEL: ${LOGIS_AI_MODEL:-claude-opus-5-5}
       LOGIS_PUBLIC_URL: ${LOGIS_PUBLIC_URL:-}
+      # The session cookie is sent over HTTPS only; false only for a test stack on plain http.
+      LOGIS_SESSION_COOKIE_SECURE: ${LOGIS_SESSION_COOKIE_SECURE:-true}
       # Monthly download of the DB-IP Lite GeoIP database for sign-in warnings; false: no locations.
       LOGIS_GEOIP_ENABLED: ${LOGIS_GEOIP_ENABLED:-true}
       LOGIS_PUSHOVER_BASE_URL: ${LOGIS_PUSHOVER_BASE_URL:-https://api.pushover.net}

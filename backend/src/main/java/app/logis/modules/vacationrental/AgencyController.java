@@ -34,13 +34,13 @@ class AgencyController {
 
     /** {@code bookingCount} only counts bookings the user can see. */
     record AgencyView(Long id, String name, String contactEmail, boolean archived, long version,
-            List<AliasView> aliases, long bookingCount) {
+            List<AliasView> aliases, long bookingCount, boolean editable) {
 
         static AgencyView of(AgencyService.AgencyDetails d) {
             var a = d.agency();
             return new AgencyView(a.getId(), a.getName(), a.getContactEmail(), a.isArchived(), a.getVersion(),
                     d.aliases().stream().map(al -> new AliasView(al.getId(), al.getAlias())).toList(),
-                    d.bookingCount());
+                    d.bookingCount(), d.editable());
         }
     }
 
@@ -76,42 +76,42 @@ class AgencyController {
     @PutMapping("/{id}")
     AgencyView rename(@PathVariable Long id, @RequestBody RenameRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        service.rename(id, body.name(), body.version());
+        service.rename(me.userId(), id, body.name(), body.version());
         return view(me, id);
     }
 
     @PutMapping("/{id}/contact")
     AgencyView contact(@PathVariable Long id, @RequestBody ContactRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        service.setContactEmail(id, body.contactEmail(), body.version());
+        service.setContactEmail(me.userId(), id, body.contactEmail(), body.version());
         return view(me, id);
     }
 
     @PostMapping("/{id}/archive")
     AgencyView archive(@PathVariable Long id, @RequestBody VersionRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        service.setArchived(id, true, body.version());
+        service.setArchived(me.userId(), id, true, body.version());
         return view(me, id);
     }
 
     @PostMapping("/{id}/restore")
     AgencyView restore(@PathVariable Long id, @RequestBody VersionRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        service.setArchived(id, false, body.version());
+        service.setArchived(me.userId(), id, false, body.version());
         return view(me, id);
     }
 
     @PostMapping("/{id}/aliases")
     AgencyView addAlias(@PathVariable Long id, @RequestBody AliasRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        service.addAlias(id, body.alias());
+        service.addAlias(me.userId(), id, body.alias());
         return view(me, id);
     }
 
     @DeleteMapping("/{id}/aliases/{aliasId}")
     AgencyView removeAlias(@PathVariable Long id, @PathVariable Long aliasId,
             @AuthenticationPrincipal LogisPrincipal me) {
-        service.removeAlias(id, aliasId);
+        service.removeAlias(me.userId(), id, aliasId);
         return view(me, id);
     }
 
@@ -119,12 +119,12 @@ class AgencyController {
     @PostMapping("/{id}/merge")
     AgencyView merge(@PathVariable Long id, @RequestBody MergeRequest body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        return view(me, service.merge(id, body.targetId()).getId());
+        return view(me, service.merge(me.userId(), id, body.targetId()).getId());
     }
 
     @DeleteMapping("/{id}")
-    ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
+    ResponseEntity<Void> delete(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
+        service.delete(me.userId(), id);
         return ResponseEntity.noContent().build();
     }
 

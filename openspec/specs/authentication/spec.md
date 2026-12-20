@@ -83,15 +83,19 @@ A user without two-factor authentication set up SHALL have to go through setup a
 - **THEN** two-factor authentication is not set up, and the user can try again
 
 ### Requirement: Recovery codes
-Each recovery code SHALL be usable exactly once in the second sign-in step instead of a TOTP code. The codes MUST be stored only as hashes. A user SHALL be able to generate new codes, which invalidates all previous ones.
+Each recovery code SHALL be usable exactly once in the second sign-in step instead of a TOTP code. The codes MUST be stored only as hashes. A user SHALL be able to generate new codes, which invalidates all previous ones. Generating new codes MUST require the current password; with a missing or wrong password the codes MUST stay unchanged and the user SHALL see „Das aktuelle Passwort ist falsch.“
 
 #### Scenario: Sign-in with a recovery code
 - **WHEN** the user enters an unused recovery code in the second step
 - **THEN** they are signed in, and this code is invalid afterwards
 
 #### Scenario: Generate new codes
-- **WHEN** the signed-in user generates new recovery codes under „Mein Konto“
+- **WHEN** the signed-in user generates new recovery codes under „Mein Konto“ and enters their current password
 - **THEN** they see 10 new codes, and none of the old codes works anymore
+
+#### Scenario: Wrong password
+- **WHEN** the signed-in user generates new recovery codes with a wrong password
+- **THEN** they see „Das aktuelle Passwort ist falsch.“, and the old codes still work
 
 ### Requirement: Brute-force protection
 After 5 consecutive failed sign-in attempts for a user, whether in the password or the code step, the system MUST temporarily block further attempts for that user. The lockout SHALL grow with each further failure, up to at most 15 minutes. A successful sign-in MUST reset the counter. In addition, the number of sign-in requests per client IP MUST be limited. Failed sign-ins MUST be logged with username, client IP and time, but without password or code.
@@ -217,7 +221,7 @@ After the password step, the TOTP code step, the two-factor setup and the requir
 - **THEN** two-factor authentication is not set up, and they see the password step
 
 ### Requirement: Sign-in with a passkey
-If passkeys are configured, the sign-in page SHALL offer „Mit Passkey anmelden“. A passkey registered by the user, used with user verification on the device (for example Face ID, Touch ID or a PIN), SHALL sign the user in completely without password or TOTP code. If the user has to change their start password, this MUST still be asked for before access to domain endpoints. A passkey of a disabled user, an unknown passkey or a failed verification MUST NOT sign in, and the message MUST be „Anmeldung mit Passkey fehlgeschlagen“. Failed passkey sign-ins of a known user MUST count towards the lockout like failed password or code attempts, a locked user MUST NOT be signed in with a passkey, and the per-IP limit of sign-in requests MUST apply. A passkey MUST only work on the configured domain.
+If passkeys are configured, the sign-in page SHALL offer „Mit Passkey anmelden“. A passkey registered by the user, used with user verification on the device (for example Face ID, Touch ID or a PIN), SHALL sign the user in completely without password or TOTP code. If the user has to change their start password, this MUST still be asked for before access to domain endpoints. A passkey of a disabled user, an unknown passkey or a failed verification MUST NOT sign in, and the message MUST be „Anmeldung mit Passkey fehlgeschlagen“. Failed passkey sign-ins of a known user MUST count towards the lockout like failed password or code attempts, and the per-IP limit of sign-in requests MUST apply. A lockout MUST NOT stop a successful passkey sign-in, so that wrong passwords entered by others cannot keep the owner out; a successful passkey sign-in ends the lockout. A passkey MUST only work on the configured domain.
 
 #### Scenario: Sign in with a passkey
 - **WHEN** Anna chooses „Mit Passkey anmelden“ and confirms with Touch ID on her MacBook, where she has added a passkey
@@ -232,8 +236,8 @@ If passkeys are configured, the sign-in page SHALL offer „Mit Passkey anmelden
 - **THEN** they stay signed out and see „Anmeldung mit Passkey fehlgeschlagen“
 
 #### Scenario: Locked user
-- **WHEN** Anna is locked after 5 failed attempts and then uses her passkey
-- **THEN** the sign-in is rejected with „Zu viele Fehlversuche, bitte später erneut versuchen“
+- **WHEN** Anna is locked after someone entered 5 wrong passwords for her and then uses her passkey
+- **THEN** she is signed in, and the lockout ends
 
 #### Scenario: Not configured
 - **WHEN** no public address is configured
@@ -346,15 +350,19 @@ A session started by a remembered device MUST NOT have access to the admin area.
 - **THEN** they see the overview
 
 ### Requirement: Own e-mail address
-Under „Mein Konto“, a fully signed-in user SHALL see their e-mail address and SHALL be able to change it. The change MUST be confirmed with a 6-digit code that Logis sends to the new address. The address MUST only change once the code is entered. A code MUST be valid for 30 minutes and for 5 attempts, and a new request MUST replace an earlier code.
+Under „Mein Konto“, a fully signed-in user SHALL see their e-mail address and SHALL be able to change it. The change MUST be confirmed with a 6-digit code that Logis sends to the new address together with the user's current password. The address MUST only change once the code and the correct password are entered. A code MUST be valid for 30 minutes and for 5 attempts, a wrong password MUST count as an attempt, and a new request MUST replace an earlier code.
 
 #### Scenario: Change the address
-- **WHEN** Anna enters „anna.neu@example.org“ and then the code from the mail sent to that address
+- **WHEN** Anna enters „anna.neu@example.org“ and then the code from the mail sent to that address and her current password
 - **THEN** „anna.neu@example.org“ is their address
 
 #### Scenario: Wrong code
 - **WHEN** Anna enters a wrong code
 - **THEN** the address stays unchanged, and they see „Der Code ist ungültig oder abgelaufen.“
+
+#### Scenario: Wrong password
+- **WHEN** Anna enters the right code but a wrong or no password
+- **THEN** the address stays unchanged, and they see „Das aktuelle Passwort ist falsch.“
 
 #### Scenario: Too many attempts
 - **WHEN** Anna has entered a wrong code 5 times
@@ -426,3 +434,10 @@ The sign-in page SHALL offer „Passwort vergessen?“, asking for username or e
 #### Scenario: Too many requests
 - **WHEN** a link for "anna" is requested a fourth time within an hour
 - **THEN** the answer is the same, and no fourth mail is sent
+
+### Requirement: Rate limit for password checks of signed-in users
+Requests that check the current password of a signed-in user (changing the password, confirming a new address, generating recovery codes, starting a passkey registration) MUST be limited per client IP like the sign-in steps.
+
+#### Scenario: Guessing the password from a session
+- **WHEN** a session sends more than the allowed number of such requests per minute from one IP
+- **THEN** further requests are answered with HTTP 429 until the limit allows them again

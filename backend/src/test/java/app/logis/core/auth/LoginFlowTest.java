@@ -184,7 +184,7 @@ class LoginFlowTest extends IntegrationTest {
     @Test
     void recoveryCodeWorksExactlyOnce() throws Exception {
         var user = createUser(Role.USER, true);
-        var codes = regenerateCodes(login(user));
+        var codes = regenerateCodes(login(user), user);
         var recovery = codes.get(0);
 
         var session = passwordStep(user);
@@ -293,8 +293,8 @@ class LoginFlowTest extends IntegrationTest {
         getWith("/api/modules", cookieHolder).andExpect(status().isUnauthorized());
     }
 
-    private List<String> regenerateCodes(MockHttpSession session) throws Exception {
-        var body = postJson("/api/account/recovery-codes", Map.of(), session)
+    private List<String> regenerateCodes(MockHttpSession session, TestUser user) throws Exception {
+        var body = postJson("/api/account/recovery-codes", Map.of("currentPassword", user.password()), session)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.recoveryCodes");
     }
