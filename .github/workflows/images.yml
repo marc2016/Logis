@@ -56,7 +56,7 @@ jobs:
       COMPOSE: docker compose --env-file e2e/e2e.env -f compose.yml -f e2e/compose.e2e.yml
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       # Exposes the cache token to run steps, for type=gha in the bake call below.
       - uses: crazy-max/ghaction-github-runtime@v3
       # The images of this commit for amd64, from the same build cache as the image job.
@@ -106,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
