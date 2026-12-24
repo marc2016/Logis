@@ -1,0 +1,40 @@
+# Checks that OpenSpec changes name their issues and that archiving pull requests close them.
+# See AGENTS.md, section "OpenSpec changes and issues".
+name: OpenSpec issue links
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: openspec-issues-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check push
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/check-openspec-issues.sh
+      - name: Check pull request
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          .github/scripts/check-openspec-issues.sh --base "origin/$BASE_REF" --pr-body "$RUNNER_TEMP/pr-body.md"

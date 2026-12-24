@@ -1,0 +1,30 @@
+name: Task
+description: A change to the code or the docs.
+labels: ["status: open"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: One or two sentences on what should change and why.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Forms cannot set a label from this choice. After creating the issue, add the matching `area:` label.
+      options:
+        - "area: core"
+        - "area: vacationrental"
+        - "area: longtermrental"
+        - "area: release"
+    validations:
+      required: true
+  - type: input
+    id: plan
+    attributes:
+      label: OpenSpec change
+      description: Name of the change under `openspec/changes/`, if one exists already.
+    validations:
+      required: false
