@@ -19,7 +19,7 @@ import { errorMessage } from '@/lib/errors'
 import { formatEUR } from '@/lib/money'
 import { bookingPath, type BackState } from '../BookingPage.paths'
 import { rentalKeys, unitLabel, useRentalUnits } from '../api'
-import { INVOICES, invoicePath, invoiceStateLabel, useInvoice, type Invoice } from '../invoices'
+import { INVOICES, invoicePath, invoiceStateLabel, invoiceStateVariant, useInvoice, type Invoice } from '../invoices'
 
 const LIST = '/ferienvermietung/rechnungen'
 
@@ -119,7 +119,7 @@ function InvoiceDetails({ invoice }: { invoice: Invoice }) {
             <div>
               <dt className="sr-only">Status</dt>
               <dd>
-                <Badge variant={open ? 'default' : 'secondary'}>{invoiceStateLabel[invoice.state]}</Badge>
+                <Badge variant={invoiceStateVariant[invoice.state]}>{invoiceStateLabel[invoice.state]}</Badge>
               </dd>
             </div>
           </dl>

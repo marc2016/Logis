@@ -11,6 +11,8 @@ export const statusLabel: Record<BookingStatus, string> = {
   CANCELLED: 'Storniert',
 }
 
+export const statusVariant = { PLANNED: 'outline', SETTLED: 'success', CANCELLED: 'secondary' } as const satisfies Record<BookingStatus, string>
+
 /** Name is visible to everyone with access; the other fields only to editors (null otherwise). */
 export interface Guest {
   name: string | null

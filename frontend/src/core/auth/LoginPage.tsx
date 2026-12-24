@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
-import { KeyRoundIcon, LandmarkIcon } from 'lucide-react'
+import { KeyRoundIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -11,6 +11,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 import { Label } from '@/components/ui/label'
 import { FormError } from '@/components/FormError'
 import { FullPageSpinner } from '@/components/FullPageSpinner'
+import { Logo } from '@/components/Logo'
 import { RecoveryCodes } from '@/components/RecoveryCodes'
 import { api, ApiError } from '@/lib/api'
 import { isPasskeyCancel, signInWithPasskey } from '@/lib/passkeys'
@@ -70,7 +71,7 @@ export function LoginPage() {
     <div className="flex min-h-svh items-center justify-center bg-muted/40 p-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex items-center justify-center gap-2 text-xl font-semibold">
-          <LandmarkIcon className="size-6" /> Logis
+          <Logo /> Logis
         </div>
         {current === 'ANONYMOUS' && <PasswordStep onDone={advance} passkeys={session?.passkeys === true} />}
         {current === 'TOTP_REQUIRED' && <TotpStep onDone={advance} onRestart={restart} />}

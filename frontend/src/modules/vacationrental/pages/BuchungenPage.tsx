@@ -25,7 +25,7 @@ import { SkipError } from '@/lib/bulk'
 import { backTo, bookingPath } from '../BookingPage.paths'
 import { IdSelect } from '../RentalFilters'
 import { queueParams, reviewStartPath, useReviewCount } from '../reviewQueue'
-import { CANCELLATION_REPORTED, cancellationReported, kindLabel, rentalProperties, statusLabel, unitLabel, useAgencies, useBookings, useInvalidateRental, useRentalUnits, type Booking, type BookingKind, type BookingStatus } from '../api'
+import { CANCELLATION_REPORTED, cancellationReported, kindLabel, rentalProperties, statusLabel, statusVariant, unitLabel, useAgencies, useBookings, useInvalidateRental, useRentalUnits, type Booking, type BookingKind, type BookingStatus } from '../api'
 
 const PAGE_SIZE = 50
 const ALL = 'all'
@@ -58,7 +58,7 @@ const columns = [
     header: 'Status',
     cell: (c) => (
       <span className="inline-flex flex-wrap gap-1">
-        <Badge variant={c.getValue() === 'CANCELLED' ? 'secondary' : 'outline'}>{statusLabel[c.getValue()]}</Badge>
+        <Badge variant={statusVariant[c.getValue()]}>{statusLabel[c.getValue()]}</Badge>
         {c.row.original.reviewState !== 'NONE' && <Badge>zu prüfen</Badge>}
         {cancellationReported(c.row.original) && <Badge variant="destructive">{CANCELLATION_REPORTED}</Badge>}
       </span>

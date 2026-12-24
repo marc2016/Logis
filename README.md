@@ -141,7 +141,7 @@ Every user chooses under **Mein Konto → Benachrichtigungen** what they are tol
 
 To set up Pushover:
 
-1. Create an application on [pushover.net](https://pushover.net/apps/build) and copy its API token.
+1. Create an application on [pushover.net](https://pushover.net/apps/build) and copy its API token. Upload [`icon-pushover-72.png`](frontend/public/icon-pushover-72.png) as its icon, so that notifications carry the Logis icon.
 2. As admin, open **Einstellungen → Pushover**, enter the token and save. Logis checks it with Pushover and stores it encrypted.
 3. Every user enters their Pushover user key under **Mein Konto → Pushover**, sends themselves „Testnachricht senden“ and switches on the notifications they want.
 
@@ -320,6 +320,10 @@ Testcontainers needs a reachable Docker daemon. With **Colima** two variables ar
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
+
+### App icon
+
+`frontend/public/favicon.svg` is the only source of the icon; the sign-in page and the sidebar show that file too. The first `<rect>` must be the tile with a hex color, and the motif must stay within the middle 80 % because Android crops the icon. After changing it, run `cd frontend && npm run icons` and commit the generated files.
 
 ### End-to-end tests
 

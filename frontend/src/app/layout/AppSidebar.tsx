@@ -5,7 +5,6 @@ import { BellRingIcon,
   BuildingIcon,
   ChevronsUpDownIcon,
   HouseIcon,
-  LandmarkIcon,
   InboxIcon, LayoutDashboardIcon,
   LogOutIcon,
   TagsIcon,
@@ -37,6 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Logo } from '@/components/Logo'
 import { api } from '@/lib/api'
 import { useCurrentUser } from '@/core/auth/session'
 import type { LogisModule } from '../types'
@@ -62,7 +62,12 @@ function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
             const Icon = item.icon
             return (
               <SidebarMenuItem key={item.to}>
-                <SidebarMenuButton asChild isActive={isActivePath(pathname, item.to)} tooltip={item.label}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={isActivePath(pathname, item.to)}
+                  tooltip={item.label}
+                  className="data-active:bg-primary/10 data-active:text-primary"
+                >
                   <Link to={item.to}>
                     {Icon && <Icon />}
                     <span>{item.label}</span>
@@ -137,9 +142,7 @@ export function AppSidebar({ modules }: { modules: LogisModule[] }) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild tooltip="Logis">
               <Link to="/">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-                  <LandmarkIcon className="size-4" />
-                </div>
+                <Logo />
                 <span className="text-base font-semibold">Logis</span>
               </Link>
             </SidebarMenuButton>

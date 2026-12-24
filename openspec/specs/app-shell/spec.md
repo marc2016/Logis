@@ -116,3 +116,33 @@ Every date field SHALL accept a typed date in the form `TT.MM.JJJJ`, SHALL offer
 #### Scenario: Safari
 - **WHEN** Anna opens the booking dialog in Safari
 - **THEN** „Anreise“ and „Abreise“ show the placeholder `TT.MM.JJJJ` and do not stick out of their columns
+
+### Requirement: Own app icon
+Logis SHALL have its own icon. The browser tab, the home screen of a phone and an app installed from the browser MUST show it. The sign-in page, the password link page and the sidebar MUST show the same icon next to the name „Logis“, and the collapsed sidebar MUST show the icon alone.
+
+#### Scenario: Browser tab
+- **WHEN** a user opens Logis in a browser
+- **THEN** the tab shows the Logis icon
+
+#### Scenario: Home screen
+- **WHEN** a user adds Logis to the home screen of a phone
+- **THEN** the home screen shows the Logis icon with the name „Logis“, without transparent or cut-off corners
+
+#### Scenario: Interface
+- **WHEN** a user opens the sign-in page and signs in
+- **THEN** the sign-in page and the sidebar show the Logis icon next to „Logis“
+
+#### Scenario: Collapsed sidebar
+- **WHEN** the user collapses the sidebar
+- **THEN** the sidebar shows the Logis icon without the name
+
+### Requirement: Colors of the app icon
+The interface SHALL use the dark blue of the app icon as its primary color and its green only as an accent for entries that are done. Warnings and errors MUST keep their own colors, and a status MUST always be readable as text, not by color alone.
+
+#### Scenario: Primary color
+- **WHEN** a signed-in user opens „Buchungen“
+- **THEN** the button „Buchung“ and the active entry in the sidebar use the dark blue of the icon
+
+#### Scenario: Done entries
+- **WHEN** the list shows a booking with the status „Abgerechnet“ and one with „Geplant“
+- **THEN** only „Abgerechnet“ has a green background
