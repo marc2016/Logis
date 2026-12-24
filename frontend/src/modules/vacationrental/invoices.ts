@@ -10,6 +10,8 @@ export const invoiceStateLabel: Record<InvoiceState, string> = {
   DISCARDED: 'verworfen',
 }
 
+export const invoiceStateVariant = { OPEN: 'default', CONFIRMED: 'success', DISCARDED: 'secondary' } as const satisfies Record<InvoiceState, string>
+
 export interface InvoiceUnit {
   id: number
   name: string

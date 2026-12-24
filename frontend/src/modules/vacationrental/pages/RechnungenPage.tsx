@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { formatDate } from '@/core/ledger/transactions/format'
 import { backTo } from '../BookingPage.paths'
 import { unitLabel } from '../api'
-import { invoicePath, invoiceStateLabel, useInvoices } from '../invoices'
+import { invoicePath, invoiceStateLabel, invoiceStateVariant, useInvoices } from '../invoices'
 
 /** Invoices of service providers read from mails, to review and confirm (spec service-invoices). */
 export function RechnungenPage() {
@@ -48,7 +48,7 @@ export function RechnungenPage() {
                 <TableCell className="hidden sm:table-cell">{invoice.unit ? unitLabel(invoice.unit) : 'Einheit wählen'}</TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
-                    <Badge variant={invoice.state === 'OPEN' ? 'default' : 'secondary'}>{invoiceStateLabel[invoice.state]}</Badge>
+                    <Badge variant={invoiceStateVariant[invoice.state]}>{invoiceStateLabel[invoice.state]}</Badge>
                     {invoice.sumDiffers && <Badge variant="destructive">Summe weicht ab</Badge>}
                   </div>
                 </TableCell>

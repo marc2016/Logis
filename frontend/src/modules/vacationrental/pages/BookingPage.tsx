@@ -25,7 +25,7 @@ import { SourcePanel } from '../SourcePanel'
 import { BookingInvoiceCosts } from '../BookingInvoiceCosts'
 import type { ActiveField } from '../sources'
 import { backLabel, backTo, statementPath, type BackState } from '../BookingPage.paths'
-import { CANCELLATION_REPORTED, cancellationReported, mailKindLabel, statusLabel, unitLabel, useBooking, useInvalidateRental, type Booking } from '../api'
+import { CANCELLATION_REPORTED, cancellationReported, mailKindLabel, statusLabel, statusVariant, unitLabel, useBooking, useInvalidateRental, type Booking } from '../api'
 
 const LIST = '/ferienvermietung/buchungen'
 
@@ -43,7 +43,7 @@ function Header({ booking }: { booking: Booking }) {
     <header className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{guest}</h1>
-        <Badge variant={booking.status === 'CANCELLED' ? 'secondary' : 'outline'}>{statusLabel[booking.status]}</Badge>
+        <Badge variant={statusVariant[booking.status]}>{statusLabel[booking.status]}</Badge>
         {booking.reviewState !== 'NONE' && <Badge>zu prüfen</Badge>}
         {cancellationReported(booking) && <Badge variant="destructive">{CANCELLATION_REPORTED}</Badge>}
       </div>

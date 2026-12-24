@@ -62,7 +62,12 @@ function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
             const Icon = item.icon
             return (
               <SidebarMenuItem key={item.to}>
-                <SidebarMenuButton asChild isActive={isActivePath(pathname, item.to)} tooltip={item.label}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={isActivePath(pathname, item.to)}
+                  tooltip={item.label}
+                  className="data-active:bg-primary/10 data-active:text-primary"
+                >
                   <Link to={item.to}>
                     {Icon && <Icon />}
                     <span>{item.label}</span>
