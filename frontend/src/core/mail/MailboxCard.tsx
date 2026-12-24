@@ -16,6 +16,7 @@ import { minusYears } from '@/components/dateInput'
 import { todayIso } from '@/core/ledger/transactions/format'
 import { mailKeys, useFetchStatus, type FetchStatus, type MailboxSettings } from './api'
 import { FetchProgress } from './FetchProgress'
+import { FolderPicker } from './FolderPicker'
 
 const RANGES = [
   { label: '1 Jahr', years: 1 },
@@ -32,7 +33,7 @@ export function MailboxCard({ mailbox }: { mailbox: MailboxSettings }) {
   const [port, setPort] = useState(String(mailbox.port ?? 993))
   const [username, setUsername] = useState(mailbox.username ?? '')
   const [password, setPassword] = useState('')
-  const [folder, setFolder] = useState(mailbox.folder ?? 'INBOX')
+  const [folders, setFolders] = useState(mailbox.folders ?? ['INBOX'])
   const [useTls, setUseTls] = useState(mailbox.useTls ?? true)
   const [cutoffDate, setCutoffDate] = useState(mailbox.cutoffDate ?? todayIso())
   const [enabled, setEnabled] = useState(mailbox.enabled ?? true)
@@ -45,7 +46,7 @@ export function MailboxCard({ mailbox }: { mailbox: MailboxSettings }) {
     mutationFn: () =>
       api<MailboxSettings>('/api/mail/mailbox', {
         method: 'PUT',
-        json: { host, port: Number(port), username, password, folder, useTls, cutoffDate, enabled },
+        json: { host, port: Number(port), username, password, folders, useTls, cutoffDate, enabled },
       }),
     onSuccess: async () => {
       setPassword('')
@@ -94,7 +95,7 @@ export function MailboxCard({ mailbox }: { mailbox: MailboxSettings }) {
       <CardHeader>
         <CardTitle>Postfach</CardTitle>
         <CardDescription>
-          Logis liest Mails aus diesem IMAP-Postfach oder -Ordner, alle paar Minuten und ab dem Stichtag, z. B. Buchungsmails deiner Vermittler. Mails werden dort nicht verändert.
+          Logis liest Mails aus den gewählten Ordnern dieses IMAP-Postfachs, alle paar Minuten und ab dem Stichtag, z. B. Buchungsmails deiner Vermittler. Mails werden dort nicht verändert.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -125,14 +126,11 @@ export function MailboxCard({ mailbox }: { mailbox: MailboxSettings }) {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="mb-folder">Ordner</Label>
-              <Input id="mb-folder" value={folder} onChange={(e) => setFolder(e.target.value)} />
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="mb-cutoff">Stichtag</Label>
               <DateField id="mb-cutoff" label="Stichtag" value={cutoffDate} onChange={setCutoffDate} required />
             </div>
           </div>
+          <FolderPicker connection={{ host, port: Number(port), username, password, useTls }} chosen={folders} onChange={setFolders} />
           <div className="flex flex-wrap gap-6 text-sm">
             <label className="inline-flex items-center gap-2">
               <Checkbox checked={useTls} onCheckedChange={(v) => setUseTls(v === true)} aria-label="Verschlüsselt (TLS)" />

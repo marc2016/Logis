@@ -20,7 +20,7 @@ const mailbox: MailboxSettings = {
   port: 993,
   username: 'anna',
   hasPassword: true,
-  folder: 'Buchungen',
+  folders: ['Buchungen'],
   useTls: true,
   cutoffDate: '2026-11-01',
   enabled: true,
@@ -75,7 +75,80 @@ describe('Inbox', () => {
     expect(password).toHaveAttribute('placeholder', expect.stringContaining('gespeichert'))
     expect(screen.getByText(/KI ist ausgeschaltet/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Speichern' }))
-    await waitFor(() => expect(sent).toMatchObject({ host: 'imap.example.org', folder: 'Buchungen', password: '', cutoffDate: '2026-11-01' }))
+    await waitFor(() => expect(sent).toMatchObject({ host: 'imap.example.org', folders: ['Buchungen'], password: '', cutoffDate: '2026-11-01' }))
+  })
+
+  it('loads the folders and saves the ticked ones', async () => {
+    let asked: Record<string, unknown> | undefined
+    let sent: Record<string, unknown> | undefined
+    mockApi({
+      ...base,
+      'GET /api/mail/mailbox': { body: { ...mailbox, folders: ['Buchungen', 'Alt'] } },
+      'GET /api/mail/inbox': { body: [] },
+      'POST /api/mail/mailbox/folders': (init) => {
+        asked = JSON.parse(String(init?.body))
+        return {
+          body: [
+            { name: 'INBOX', label: 'INBOX', depth: 0, selectable: true },
+            { name: 'Archiv', label: 'Archiv', depth: 0, selectable: false },
+            { name: 'Buchungen', label: 'Buchungen', depth: 0, selectable: true },
+            { name: 'Buchungen/Holidu', label: 'Holidu', depth: 1, selectable: true },
+          ],
+        }
+      },
+      'PUT /api/mail/mailbox': (init) => {
+        sent = JSON.parse(String(init?.body))
+        return { body: mailbox }
+      },
+    })
+    renderApp('/posteingang')
+    const user = userEvent.setup()
+    const group = await screen.findByRole('group', { name: 'Ordner' })
+    expect(within(group).getAllByRole('checkbox')).toHaveLength(2)
+    expect(within(group).queryByText('nicht mehr vorhanden')).not.toBeInTheDocument()
+
+    await user.click(within(group).getByRole('button', { name: 'Ordner laden' }))
+    const sub = await within(group).findByRole('checkbox', { name: 'Buchungen/Holidu' })
+    expect(asked).toMatchObject({ host: 'imap.example.org', port: 993, username: 'anna', password: '', useTls: true })
+    expect(sub).not.toBeChecked()
+    expect(within(group).getByRole('checkbox', { name: 'Buchungen' })).toBeChecked()
+    expect(within(group).queryByRole('checkbox', { name: 'Archiv' })).not.toBeInTheDocument()
+    expect(within(group).getByText('Archiv')).toBeInTheDocument()
+
+    // A folder that is gone can be unticked and stays visible until then.
+    const gone = within(group).getByRole('checkbox', { name: 'Alt' })
+    expect(gone).toBeChecked()
+    expect(within(group).getByText('nicht mehr vorhanden')).toBeInTheDocument()
+    await user.click(gone)
+    expect(gone).not.toBeChecked()
+
+    await user.click(sub)
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(sent).toMatchObject({ folders: ['Buchungen', 'Buchungen/Holidu'] }))
+  })
+
+  it('keeps the chosen folders when the list cannot be loaded', async () => {
+    mockApi({
+      ...base,
+      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/inbox': { body: [] },
+      'POST /api/mail/mailbox/folders': { status: 400, body: { detail: 'Bitte das Passwort angeben.' } },
+    })
+    renderApp('/posteingang')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Ordner laden' }))
+    expect(await screen.findByText('Bitte das Passwort angeben.')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Buchungen' })).toBeChecked()
+  })
+
+  it('starts a new mailbox with the inbox', async () => {
+    mockApi({
+      ...base,
+      'GET /api/mail/mailbox': { body: { ...mailbox, configured: false, hasPassword: false, folders: null } },
+      'GET /api/mail/inbox': { body: [] },
+    })
+    renderApp('/posteingang')
+    expect(await screen.findByRole('checkbox', { name: 'INBOX' })).toBeChecked()
   })
 
   it('switches the consent to the admin export and shows the last export', async () => {

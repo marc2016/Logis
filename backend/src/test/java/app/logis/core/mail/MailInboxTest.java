@@ -92,7 +92,7 @@ class MailInboxTest extends IntegrationTest {
     private org.springframework.test.web.servlet.ResultActions saveMailbox(MockHttpSession s, String password)
             throws Exception {
         var body = new HashMap<String, Object>(Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
-                "username", "anna", "folder", "INBOX", "useTls", false, "cutoffDate", "2026-11-01",
+                "username", "anna", "folders", List.of("INBOX"), "useTls", false, "cutoffDate", "2026-11-01",
                 "enabled", true));
         if (password != null) {
             body.put("password", password);
@@ -129,7 +129,7 @@ class MailInboxTest extends IntegrationTest {
     @Test
     void storedPasswordOnlyGoesBackTheSameWay() throws Exception {
         var body = new HashMap<String, Object>(Map.of("host", "localhost", "port", greenMail.getImap().getPort() + 1,
-                "username", "anna", "folder", "INBOX", "useTls", false, "cutoffDate", "2026-11-01"));
+                "username", "anna", "folders", List.of("INBOX"), "useTls", false, "cutoffDate", "2026-11-01"));
         mvc.perform(put("/api/mail/mailbox").with(csrf()).session(session).contentType("application/json")
                         .content(json.writeValueAsString(body)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("Bitte das Passwort angeben."));
@@ -298,7 +298,7 @@ class MailInboxTest extends IntegrationTest {
         // 00:20 in Germany on 21 November is still 20 November in UTC, the server's clock.
         clock.advance(java.time.Duration.between(clock.instant(), Instant.parse("2026-11-20T23:20:00Z")));
         var body = new HashMap<String, Object>(Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
-                "username", "anna", "folder", "INBOX", "useTls", false, "cutoffDate", "2026-11-21", "enabled", true));
+                "username", "anna", "folders", List.of("INBOX"), "useTls", false, "cutoffDate", "2026-11-21", "enabled", true));
         mvc.perform(put("/api/mail/mailbox").with(csrf()).session(session)
                 .contentType("application/json").content(json.writeValueAsString(body))).andExpect(status().isOk());
         deliver("Kurz nach Mitternacht", "2026-11-20T23:10:00Z");
@@ -342,5 +342,143 @@ class MailInboxTest extends IntegrationTest {
             pool.shutdown();
         }
         assertThat(inbox(session)).hasSize(1);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions saveFolders(List<String> folders) throws Exception {
+        return mvc.perform(put("/api/mail/mailbox").with(csrf()).session(session).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
+                        "username", "anna", "folders", folders, "useTls", false, "cutoffDate", "2026-11-01",
+                        "enabled", true))));
+    }
+
+    private void createFolder(String name) throws Exception {
+        greenMail.getManagers().getImapHostManager().createMailbox(mailUser, name);
+    }
+
+    private void deliverTo(String folder, String subject, String messageId, String receivedAt) throws Exception {
+        var eml = ("From: sender@example.org\r\nSubject: " + subject + "\r\nMessage-ID: <" + messageId
+                + "@example.org>\r\n\r\nHallo").getBytes(StandardCharsets.UTF_8);
+        greenMail.getManagers().getImapHostManager().getFolder(mailUser, folder).appendMessage(
+                new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(eml)), new Flags(),
+                Date.from(Instant.parse(receivedAt)));
+    }
+
+    private List<Object> subjects() throws Exception {
+        return inbox(session).stream().map(m -> m.get("subject")).toList();
+    }
+
+    @Test
+    void listsTheFoldersAsATree() throws Exception {
+        createFolder("Buchungen");
+        createFolder("Buchungen.Holidu");
+        createFolder("Archiv");
+        var body = new HashMap<String, Object>(Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
+                "username", "anna", "useTls", false));
+        postJson("/api/mail/mailbox/folders", body, session)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", org.hamcrest.Matchers.contains("INBOX", "Archiv", "Buchungen", "Buchungen.Holidu")))
+                .andExpect(jsonPath("$[*].label", org.hamcrest.Matchers.contains("INBOX", "Archiv", "Buchungen", "Holidu")))
+                .andExpect(jsonPath("$[*].depth", org.hamcrest.Matchers.contains(0, 0, 0, 1)))
+                .andExpect(jsonPath("$[3].selectable").value(true));
+
+        body.put("password", "falsch");
+        postJson("/api/mail/mailbox/folders", body, session).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(MailboxService.UNREACHABLE));
+        body.put("host", "db");
+        postJson("/api/mail/mailbox/folders", body, session).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(MailboxService.UNREACHABLE));
+        // The stored password does not go to another server.
+        body.remove("password");
+        body.put("host", "127.0.0.1");
+        postJson("/api/mail/mailbox/folders", body, session).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Bitte das Passwort angeben."));
+        // Another user has no stored password to fall back to.
+        body.put("host", "localhost");
+        postJson("/api/mail/mailbox/folders", body, login(createUser(Role.USER, true)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Bitte das Passwort angeben."));
+    }
+
+    @Test
+    void foldersWithoutMailsAndMissingParentsInTheTree() {
+        var tree = JakartaImapClient.tree(List.of(new JakartaImapClient.ListedFolder("b/x", '/', true),
+                new JakartaImapClient.ListedFolder("a b", '/', true), new JakartaImapClient.ListedFolder("a", '/', false),
+                new JakartaImapClient.ListedFolder("a/z", '/', true), new JakartaImapClient.ListedFolder("INBOX", '/', true)));
+        assertThat(tree).containsExactly(new ImapClient.FolderInfo("INBOX", "INBOX", 0, true),
+                new ImapClient.FolderInfo("a", "a", 0, false), new ImapClient.FolderInfo("a/z", "z", 1, true),
+                new ImapClient.FolderInfo("a b", "a b", 0, true), new ImapClient.FolderInfo("b/x", "b/x", 0, true));
+    }
+
+    @Test
+    void savesSeveralFoldersAndRejectsNoneOrUnknownOnes() throws Exception {
+        createFolder("Buchungen");
+        saveFolders(List.of("inbox", "Buchungen", "INBOX")).andExpect(status().isOk());
+        getWith("/api/mail/mailbox", session)
+                .andExpect(jsonPath("$.folders").value(org.hamcrest.Matchers.containsInAnyOrder("INBOX", "Buchungen")));
+        saveFolders(List.of()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Bitte mindestens einen Ordner auswählen."));
+        saveFolders(List.of("INBOX", "Fehlt")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Der Ordner „Fehlt“ kann nicht geöffnet werden."));
+    }
+
+    @Test
+    void aFolderAddedLaterIsFetchedFromTheCutOffDate() throws Exception {
+        createFolder("Buchungen");
+        createFolder("Buchungen.Holidu");
+        deliver("Im Posteingang", "2026-11-05T10:00:00Z");
+        deliverTo("Buchungen", "Im Ordner", "ordner", "2026-11-05T10:00:00Z");
+        deliverTo("Buchungen", "Vor dem Stichtag", "alt", "2026-10-05T10:00:00Z");
+        deliverTo("Buchungen.Holidu", "Im Unterordner", "unterordner", "2026-11-05T10:00:00Z");
+        clock.advance(java.time.Duration.between(clock.instant(), Instant.parse("2026-12-01T10:00:00Z")));
+        mails.pollNow(userId);
+        assertThat(subjects()).containsExactly("Im Posteingang");
+
+        saveFolders(List.of("INBOX", "Buchungen")).andExpect(status().isOk());
+        mails.pollNow(userId);
+        assertThat(subjects()).containsExactlyInAnyOrder("Im Posteingang", "Im Ordner");
+        // The inbox went on from its last poll; only the new folder was searched from the cut-off date.
+        getWith("/api/mail/mailbox/fetch-status", session)
+                .andExpect(jsonPath("$.from").value("2026-11-01"))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.checked").value(1));
+        mails.pollNow(userId);
+        getWith("/api/mail/mailbox/fetch-status", session).andExpect(jsonPath("$.from").value("2026-11-30"));
+    }
+
+    @Test
+    void fetchesOlderMailsOfAllFoldersAndAMailInTwoFoldersOnce() throws Exception {
+        createFolder("Buchungen");
+        saveFolders(List.of("INBOX", "Buchungen")).andExpect(status().isOk());
+        deliverTo("INBOX", "Doppelt", "doppelt", "2025-05-05T10:00:00Z");
+        deliverTo("Buchungen", "Doppelt", "doppelt", "2025-05-05T10:00:00Z");
+        deliverTo("Buchungen", "Einzeln", "einzeln", "2025-05-05T10:00:00Z");
+        mails.fetchOlder(userId, LocalDate.of(2025, 1, 1));
+        assertThat(subjects()).containsExactlyInAnyOrder("Doppelt", "Einzeln");
+        getWith("/api/mail/mailbox/fetch-status", session)
+                .andExpect(jsonPath("$.state").value("DONE"))
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.checked").value(3))
+                .andExpect(jsonPath("$.created").value(2));
+    }
+
+    @Test
+    void aMissingFolderDoesNotStopTheOthersAndCatchesUpLater() throws Exception {
+        createFolder("Buchungen");
+        saveFolders(List.of("INBOX", "Buchungen")).andExpect(status().isOk());
+        greenMail.getManagers().getImapHostManager().deleteMailbox(mailUser, "Buchungen");
+        deliver("Im Posteingang", "2026-11-05T10:00:00Z");
+        clock.advance(java.time.Duration.between(clock.instant(), Instant.parse("2026-12-01T10:00:00Z")));
+        mails.pollNow(userId);
+        assertThat(subjects()).containsExactly("Im Posteingang");
+        getWith("/api/mail/mailbox", session)
+                .andExpect(jsonPath("$.lastError").value("Abruf fehlgeschlagen für Ordner: Buchungen"));
+        // Other settings can still be saved.
+        saveFolders(List.of("INBOX", "Buchungen")).andExpect(status().isOk());
+
+        createFolder("Buchungen");
+        deliverTo("Buchungen", "Nachgeholt", "nachgeholt", "2026-11-06T10:00:00Z");
+        mails.pollNow(userId);
+        assertThat(subjects()).containsExactlyInAnyOrder("Im Posteingang", "Nachgeholt");
+        getWith("/api/mail/mailbox", session).andExpect(jsonPath("$.lastError").isEmpty());
     }
 }

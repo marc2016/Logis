@@ -42,7 +42,7 @@ class MailController {
 
     /** Never contains the password, only whether one is stored. */
     record MailboxView(boolean configured, String host, Integer port, String username, boolean hasPassword,
-            String folder, Boolean useTls, LocalDate cutoffDate, Boolean enabled, Instant lastPollAt,
+            List<String> folders, Boolean useTls, LocalDate cutoffDate, Boolean enabled, Instant lastPollAt,
             String lastError, boolean aiEnabled, boolean adminExportAllowed, LastExport lastExport) {
     }
 
@@ -84,6 +84,13 @@ class MailController {
         return view(mailboxes.save(me.userId(), body));
     }
 
+    /** The folders of the entered account to choose from; a POST because it carries the password. */
+    @PostMapping("/mailbox/folders")
+    List<ImapClient.FolderInfo> folders(@RequestBody MailboxService.MailboxInput body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        return mailboxes.listFolders(me.userId(), body);
+    }
+
     /** Consent to the admin export; only the owner can change it (design D1 of admin-mail-export). */
     @PutMapping("/mailbox/export-consent")
     MailboxView exportConsent(@RequestBody ExportConsentRequest body, @AuthenticationPrincipal LogisPrincipal me) {
@@ -96,7 +103,7 @@ class MailController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Progress of the current or last fetch; {@code total} is null until the folder has been searched. */
+    /** Progress of the current or last fetch; {@code total} is null until the folders have been searched. */
     record FetchStatus(FetchRun.Kind kind, LocalDate from, Integer total, int checked, int created,
             FetchRun.State state, String error, Instant startedAt, Instant finishedAt) {
 
@@ -192,7 +199,7 @@ class MailController {
     }
 
     private MailboxView view(Mailbox m) {
-        return new MailboxView(true, m.getHost(), m.getPort(), m.getUsername(), true, m.getFolder(), m.isUseTls(),
+        return new MailboxView(true, m.getHost(), m.getPort(), m.getUsername(), true, m.getFolders(), m.isUseTls(),
                 m.getCutoffDate(), m.isEnabled(), m.getLastPollAt(), m.getLastError(), mails.aiEnabled(),
                 m.isAdminExportAllowed(), exportLog.last(m.getOwnerUserId())
                         .map(e -> new LastExport(e.at(), e.mailCount(), e.adminName())).orElse(null));

@@ -57,6 +57,10 @@ The mailbox settings SHALL load the folders of the IMAP account with „Ordner l
 - **WHEN** Anna unticks every folder and saves
 - **THEN** the system rejects this with „Bitte mindestens einen Ordner auswählen.“
 
+#### Scenario: Folder cannot be opened
+- **WHEN** Anna saves with a newly ticked folder that no longer exists on the server
+- **THEN** the system rejects this with „Der Ordner „Buchungen“ kann nicht geöffnet werden.“
+
 #### Scenario: List cannot be loaded
 - **WHEN** Anna chooses „Ordner laden“ with a wrong password
 - **THEN** the settings show „Das Postfach ist nicht erreichbar oder die Anmeldung ist fehlgeschlagen“ and keep the chosen folders

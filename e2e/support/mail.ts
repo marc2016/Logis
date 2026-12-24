@@ -199,7 +199,7 @@ export async function connectMailbox(api: APIRequestContext, address: string, cu
     port: IMAP_PORT,
     username: address,
     password: 'beliebig',
-    folder: 'INBOX',
+    folders: ['INBOX'],
     useTls: false,
     cutoffDate: today,
     enabled: true,
@@ -239,10 +239,10 @@ const READ_HOST = process.env.LOGIS_E2E_IMAP_READ_HOST ?? SMTP_HOST
 const READ_PORT = Number(process.env.LOGIS_E2E_IMAP_READ_PORT ?? 3143)
 
 /**
- * The raw messages in the INBOX of `address` on the test mail server, oldest first. A minimal IMAP dialogue:
- * GreenMail accepts any login (authentication disabled) and creates the mailbox on first delivery.
+ * Runs `use` signed in to the mailbox of `address` on the test mail server. A minimal IMAP dialogue: GreenMail accepts
+ * any login (authentication disabled) and creates the mailbox on first delivery.
  */
-export async function readMails(address: string): Promise<string[]> {
+async function withImap<T>(address: string, use: (command: (line: string) => Promise<string>) => Promise<T>): Promise<T> {
   const socket = net.createConnection({ host: READ_HOST, port: READ_PORT })
   socket.setEncoding('binary')
   let buffer = ''
@@ -274,6 +274,17 @@ export async function readMails(address: string): Promise<string[]> {
   try {
     await until(() => buffer.includes('* OK'))
     await command(`LOGIN "${address}" "beliebig"`)
+    const result = await use(command)
+    await command('LOGOUT').catch(() => undefined)
+    return result
+  } finally {
+    socket.end()
+  }
+}
+
+/** The raw messages in the INBOX of `address` on the test mail server, oldest first. */
+export async function readMails(address: string): Promise<string[]> {
+  return withImap(address, async (command) => {
     const select = await command('SELECT INBOX')
     const count = Number(/\* (\d+) EXISTS/.exec(select)?.[1] ?? 0)
     const mails: string[] = []
@@ -284,11 +295,19 @@ export async function readMails(address: string): Promise<string[]> {
       const start = literal.index + literal[0].length
       mails.push(Buffer.from(fetched.slice(start, start + Number(literal[1])), 'binary').toString('utf8'))
     }
-    await command('LOGOUT').catch(() => undefined)
     return mails
-  } finally {
-    socket.end()
-  }
+  })
+}
+
+/** Creates `folder` (levels separated by dots) in the mailbox of `address` and moves all mails of the INBOX there. */
+export async function moveMailsTo(address: string, folder: string) {
+  await withImap(address, async (command) => {
+    await command(`CREATE "${folder}"`)
+    await command('SELECT INBOX')
+    await command(`COPY 1:* "${folder}"`)
+    await command('STORE 1:* +FLAGS (\\Deleted)')
+    await command('EXPUNGE')
+  })
 }
 
 /** Mail bodies and subjects as the tests need them: quoted-printable and encoded words decoded. */
