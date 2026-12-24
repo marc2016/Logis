@@ -5,7 +5,6 @@ import { BellRingIcon,
   BuildingIcon,
   ChevronsUpDownIcon,
   HouseIcon,
-  LandmarkIcon,
   InboxIcon, LayoutDashboardIcon,
   LogOutIcon,
   TagsIcon,
@@ -37,6 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Logo } from '@/components/Logo'
 import { api } from '@/lib/api'
 import { useCurrentUser } from '@/core/auth/session'
 import type { LogisModule } from '../types'
@@ -137,9 +137,7 @@ export function AppSidebar({ modules }: { modules: LogisModule[] }) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild tooltip="Logis">
               <Link to="/">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-                  <LandmarkIcon className="size-4" />
-                </div>
+                <Logo />
                 <span className="text-base font-semibold">Logis</span>
               </Link>
             </SidebarMenuButton>
