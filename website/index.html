@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logis: Immobilien, Vermietung und Finanzen selbst verwalten</title>
+<meta name="description" content="Logis verwaltet Ferienwohnungen, Mietwohnungen und Konten an einem Ort. Es läuft auf dem eigenen Server und liest Buchungsmails automatisch ein.">
+<meta name="theme-color" content="#1f3b57">
+<link rel="canonical" href="https://marc2016.github.io/Logis/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="Logis: Immobilien, Vermietung und Finanzen selbst verwalten">
+<meta property="og:description" content="Ferienwohnungen, Mietwohnungen und Konten an einem Ort, auf dem eigenen Server.">
+<meta property="og:url" content="https://marc2016.github.io/Logis/">
+<meta property="og:image" content="https://marc2016.github.io/Logis/assets/vorschau.jpg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+
+<header class="top">
+  <a class="brand" href="#start"><img src="assets/logo.svg" alt="" width="32" height="32">Logis</a>
+  <nav aria-label="Hauptnavigation">
+    <a href="#ferienvermietung">Ferienvermietung</a>
+    <a href="#dauervermietung">Dauervermietung</a>
+    <a href="#finanzen">Finanzen</a>
+    <a href="#film">Film</a>
+    <a href="#installation">Installation</a>
+  </nav>
+</header>
+
+<main id="inhalt">
+<section class="hero" id="start">
+  <div class="wrap">
+    <h1>Ferienwohnungen, Mietwohnungen und Konten an einem Ort</h1>
+    <p class="lead">Logis sammelt Buchungen, Abrechnungen, Mieten und Kosten und zeigt, was jedes Objekt einbringt. Es läuft auf dem eigenen Server, die Daten bleiben dort.</p>
+    <p class="actions"><a class="btn" href="#installation">Logis installieren</a> <a class="btn ghost" href="#film">Film ansehen (6 Minuten)</a></p>
+  </div>
+  <figure class="wrap stage">
+    <img src="assets/kalender.webp" width="2000" height="1250" fetchpriority="high" alt="Kalender in Logis: ein Jahr der Ferienwohnung „Haus Waldeck“, eine Zeile je Monat, geplante Aufenthalte als weiße, abgerechnete als dunkelblaue Balken mit Gastnamen.">
+  </figure>
+</section>
+<p class="note wrap">Der Belegungskalender mit einem ganzen Jahr auf einen Blick. Alle Bilder auf dieser Seite zeigen erfundene Beispieldaten.</p>
+
+<section id="ferienvermietung">
+  <div class="wrap">
+    <div class="intro">
+      <h2>Aus der Mail des Vermittlers wird eine Buchung</h2>
+      <p>Logis liest Bestätigungen, Änderungen und Stornierungen aus einem Postfach und legt daraus Buchungen an. Links stehen die Angaben, rechts die Originalmail. Gelb markiert ist, woher jede Angabe stammt. Erst mit „Bestätigen“ gilt die Buchung als geprüft.</p>
+    </div>
+    <figure class="shot"><img loading="lazy" src="assets/buchung-pruefen.webp" width="1800" height="1296" alt="Prüfansicht einer Buchung: links das Formular mit Einheit, An- und Abreise, Buchungsnummer und Mietpreis, rechts die Mail des Vermittlers mit gelb markierten Fundstellen."></figure>
+
+    <div class="pair">
+      <div>
+        <figure class="shot"><img loading="lazy" src="assets/auswertung.webp" width="1600" height="797" alt="Auswertung mit zwei Balkendiagrammen: Belegung in Prozent je Monat und Einnahmen je Monat."></figure>
+        <h3>Belegung und Einnahmen je Monat</h3>
+        <p>Für eine Einheit oder alle im Vergleich, auf Wunsch mit dem Vorjahr.</p>
+      </div>
+      <div>
+        <figure class="shot"><img loading="lazy" src="assets/abrechnung.webp" width="1600" height="558" alt="Abrechnung eines Vermittlers mit zwei Aufenthalten, Brutto, Provision, Reinigung und Netto."></figure>
+        <h3>Abrechnungen, die aufgehen</h3>
+        <p>Brutto, Provision, Reinigung und Auszahlung je Aufenthalt. Weicht die Auszahlung von der des Vermittlers ab, ist die Abrechnung „zu prüfen“.</p>
+      </div>
+    </div>
+
+    <dl class="facts">
+      <div><dt>Eigenbelegung</dt><dd>Direkt im Kalender eintragen. Logis bereitet die Mail an den Verwalter vor, damit er den Zeitraum sperrt.</dd></div>
+      <div><dt>Kalender-Abo</dt><dd>Ein Link für Google, Apple oder Outlook, zum Beispiel für die Reinigung, auch ohne Gastnamen.</dd></div>
+      <div><dt>Rechnungen</dt><dd>Rechnungen von Hausmeister und Reinigung kommen per Mail herein und werden nach der Prüfung zu Kosten.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="dauervermietung" class="tint">
+  <div class="wrap">
+    <div class="intro">
+      <h2>Die Nebenkostenabrechnung rechnet Logis aus</h2>
+      <p>Umlagefähige Kosten werden nach Wohnfläche, Personen, Einheiten oder Verbrauch verteilt und mit den Vorauszahlungen verrechnet. Heraus kommt für jeden Mieter ein PDF mit Guthaben oder Nachzahlung, das sich direkt per Mail verschicken lässt.</p>
+    </div>
+    <figure class="shot"><img loading="lazy" src="assets/nebenkosten.webp" width="1800" height="1296" alt="Nebenkostenabrechnung 2025: Ergebnis je Mietverhältnis mit Anteil, Vorauszahlungen und Guthaben oder Nachzahlung, darunter die Kosten mit Verteilschlüssel."></figure>
+    <dl class="facts">
+      <div><dt>Mietverhältnisse</dt><dd>Mieter, Kaution, Vertrag und der Verlauf der Miete. Leerstand ist sofort zu sehen.</dd></div>
+      <div><dt>Mietzahlungen</dt><dd>Zahlungen begleichen den ältesten offenen Monat zuerst. Rückstände stehen in der Liste und auf der Übersicht.</dd></div>
+      <div><dt>Zähler</dt><dd>Stände für Heizung, Wasser und Strom mit Foto, als Grundlage für die Verteilung nach Verbrauch.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="finanzen">
+  <div class="wrap split">
+    <div>
+      <h2>Was jedes Objekt einbringt und kostet</h2>
+      <p>Abrechnungen und Mieten erscheinen von selbst als Einnahmen beim Objekt. Reparaturen, Versicherung oder Grundsteuer kommen mit Beleg dazu. Das Ergebnis steht je Monat und Jahr bereit, als Überblick und für die Steuer.</p>
+      <ul>
+        <li>Konten und Transaktionen mit Kategorien und Umbuchungen</li>
+        <li>Eigentümer wie „privat“ oder eine GbR sauber getrennt</li>
+        <li>Belege als PDF oder Foto direkt an den Kosten</li>
+      </ul>
+      <p class="small">Logis ersetzt keine doppelte Buchführung und keine Steuerberatung.</p>
+    </div>
+    <figure class="shot"><img loading="lazy" src="assets/objekt.webp" width="1360" height="1184" alt="Finanzen eines Objekts: Tabelle mit Einnahmen, Ausgaben und Ergebnis je Monat."></figure>
+  </div>
+</section>
+
+<section id="teilen" class="tint">
+  <div class="wrap">
+    <div class="intro">
+      <h2>Jeder sieht nur, was für ihn freigegeben ist</h2>
+      <p>Familie, Miteigentümer oder Hausverwaltung bekommen eigene Zugänge. Freigaben gelten je Konto, Objekt oder einzelner Wohnung. Auch wer Logis administriert, sieht ohne Freigabe keine Buchungen und Konten.</p>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Rolle</th><th scope="col">Ansehen</th><th scope="col">Eintragen</th><th scope="col">Freigeben</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Lesen</th><td>ja, ohne Kontaktdaten</td><td>nein</td><td>nein</td></tr>
+        <tr><th scope="row">Bearbeiten</th><td>ja</td><td>ja</td><td>nein</td></tr>
+        <tr><th scope="row">Vollzugriff</th><td>ja</td><td>ja</td><td>ja</td></tr>
+      </tbody>
+    </table></div>
+    <p>Die Anmeldung ist immer mit einem zweiten Faktor geschützt, wahlweise geht sie per Passkey mit Fingerabdruck oder Gesicht.</p>
+  </div>
+</section>
+
+<section id="unterwegs">
+  <div class="wrap">
+    <div class="intro">
+      <h2>Auf dem Handy genauso vollständig</h2>
+      <p>Alle Seiten passen sich dem Bildschirm an. Wer möchte, bekommt neue Buchungen, An- und Abreisen am nächsten Tag und andere Ereignisse per E-Mail oder Pushover gemeldet.</p>
+    </div>
+    <div class="phones">
+      <img loading="lazy" src="assets/handy-uebersicht.webp" width="720" height="1226" alt="Übersicht auf dem Handy mit den nächsten An- und Abreisen.">
+      <img loading="lazy" src="assets/handy-kalender.webp" width="720" height="1226" alt="Belegungskalender auf dem Handy.">
+      <img loading="lazy" src="assets/handy-auswertung.webp" width="720" height="1226" alt="Auswertung der Belegung auf dem Handy.">
+    </div>
+  </div>
+</section>
+
+<section id="film" class="dark">
+  <div class="wrap">
+    <div class="intro">
+      <h2>Die Ferienhausverwaltung im Film</h2>
+      <p>Sechs Minuten, Schritt für Schritt: Buchungen, Kalender, Abrechnungen und Auswertung. Farben und Logo haben sich seit der Aufnahme geändert.</p>
+    </div>
+    <video controls preload="none" playsinline poster="assets/film.jpg" width="1280" height="720" src="assets/ferienhausverwaltung.mp4"><a href="assets/ferienhausverwaltung.mp4">Film herunterladen</a></video>
+  </div>
+</section>
+
+<section id="installation">
+  <div class="wrap split">
+    <div>
+      <h2>Auf dem eigenen Server in wenigen Schritten</h2>
+      <p>Logis läuft mit Docker auf einem Mini-PC, einem NAS oder einem gemieteten Server. Fertige Images gibt es für amd64 und arm64.</p>
+      <ul>
+        <li>Docker mit Docker Compose v2</li>
+        <li>Ein Reverse Proxy mit TLS, wenn Logis aus dem Internet erreichbar sein soll</li>
+        <li>Tägliche Sicherung der Datenbank ist eingebaut</li>
+      </ul>
+      <p>Eine KI für unbekannte Buchungsmails lässt sich zuschalten. Nur dann geht der Text dieser Mails an Anthropic.</p>
+      <p>Es gibt noch keine feste Version. <code>LOGIS_VERSION=edge</code> lädt den neuesten Stand.</p>
+      <p><a class="btn" href="https://github.com/marc2016/Logis#setup">Anleitung lesen (Englisch)</a></p>
+    </div>
+    <div class="code">
+<pre tabindex="0"><code>git clone https://github.com/marc2016/Logis.git logis
+cd logis
+cp .env.example .env
+
+# Schlüssel erzeugen, als LOGIS_ENCRYPTION_KEY eintragen
+openssl rand -base64 32
+
+# LOGIS_VERSION=edge, Passwörter und Admin setzen
+nano .env
+
+./start.sh prod</code></pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#start"><img src="assets/logo.svg" alt="" width="28" height="28">Logis</a>
+    <a href="https://github.com/marc2016/Logis">Quellcode auf GitHub</a>
+    <a href="https://github.com/marc2016/Logis/issues">Fehler melden und Ideen</a>
+    <span>Diese Seite setzt keine Cookies und lädt nichts von Dritten.</span>
+  </div>
+</footer>
+</body>
+</html>

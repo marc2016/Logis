@@ -1,6 +1,33 @@
-# Logis
+<p align="center">
+  <img src="website/assets/logo.svg" width="96" height="96" alt="Logis logo">
+</p>
 
-Self-hosted platform for finances, real estate, vacation rental and investments. It is meant for overview and taxes and does not replace double-entry bookkeeping.
+<h1 align="center">Logis</h1>
+
+<p align="center">
+  Self-hosted platform for finances, real estate, vacation rental and long-term rental.<br>
+  <a href="https://marc2016.github.io/Logis/">Product website (German)</a> · <a href="#setup">Setup</a> · <a href="#development">Development</a>
+</p>
+
+![Occupancy calendar of a holiday home, with invented data](website/assets/kalender.webp)
+
+Logis brings bookings, statements, rents, costs and accounts together and shows what each property earns and costs. It is meant for overview and taxes and does not replace double-entry bookkeeping. The interface is German.
+
+- **Vacation rental:** bookings read from the mails of the agencies, occupancy calendar, owner use, statements, service invoices, evaluation, calendar subscriptions
+- **Long-term rental:** tenancies, rent payments and arrears, utility statements with a PDF per tenant
+- **Real estate and finances:** properties and units, costs with receipts, meters, accounts and transactions, several owners
+- **Sharing:** every account, property and unit is visible only to the people it is shared with
+- **Sign-in:** mandatory two-factor authentication, passkeys, warnings about new sign-ins
+
+## Contents
+
+- [Architecture](#architecture)
+- [Prerequisites](#prerequisites), [Setup](#setup), [Connecting the reverse proxy](#connecting-the-reverse-proxy)
+- Using Logis: [Users](#users), [Notifications](#notifications), [Start page](#start-page), [Finances and sharing](#finances-and-sharing), [Real estate](#real-estate), [Vacation rental](#vacation-rental), [Long-term rental](#long-term-rental)
+- Operations: [Backup and restore](#backup-and-restore), [Emergency: admin locked out](#emergency-admin-locked-out), [Security at a glance](#security-at-a-glance)
+- [Development](#development), [Product website](#product-website)
+
+## Architecture
 
 Logis is a **modular monolith**. A core with sign-in, users and a module registry hosts domain modules that can be switched on and off via configuration. Planning lives under [`openspec/`](openspec/).
 
@@ -18,7 +45,7 @@ Internet --TLS--> Reverse proxy (existing)
 
 | Area | Technology |
 |---|---|
-| Backend | Java 21, Spring Boot 3.5, Spring Modulith, Spring Security, JPA, Flyway |
+| Backend | Java 21, Spring Boot 4.2, Spring Modulith, Spring Security, JPA, Flyway |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui, TanStack Query, React Router |
 | Database | PostgreSQL 17, one schema per module (`core`, `vacationrental`, `longtermrental`, …) |
 | Operations | Docker Compose: `frontend`, `backend`, `db`, `backup` |
@@ -29,16 +56,18 @@ Internet --TLS--> Reverse proxy (existing)
 - An existing reverse proxy with TLS, if Logis should be reachable from the internet.
 - For development: JDK 21 or newer and Node.js 22 or newer.
 
-## Setup (mini PC)
+## Setup
 
 ```sh
-git clone <repo-url> logis && cd logis
+git clone https://github.com/marc2016/Logis.git logis && cd logis
 cp .env.example .env
 openssl rand -base64 32          # put the result into .env as LOGIS_ENCRYPTION_KEY
-$EDITOR .env                     # passwords, admin, port, trusted proxies
+$EDITOR .env                     # LOGIS_VERSION=edge, passwords, admin, port, trusted proxies
 ./start.sh prod                  # checks .env, pulls the images and starts the stack
 docker compose ps                # all services "healthy"
 ```
+
+There is no version tag yet, so `LOGIS_VERSION` must be `edge` until the first release (see Images and versions).
 
 Then set up an HTTPS route to `LOGIS_BIND:LOGIS_PORT` in the reverse proxy (see below). Open the domain and sign in with `LOGIS_ADMIN_USERNAME` and `LOGIS_ADMIN_PASSWORD`. At the first sign-in you set up two-factor authentication, e.g. with Aegis, 2FAS or Google Authenticator, and store the 10 recovery codes safely. The initial admin is only created as long as no user exists.
 
@@ -55,7 +84,7 @@ GitHub Actions runs all tests on every push and publishes the images `ghcr.io/ma
 
 `LOGIS_VERSION` in `.env` chooses the tag: `latest` (default, newest version), a fixed version such as `1.2.0` (also to roll back), or `edge`. Releasing a version: `git tag v1.2.0 && git push origin v1.2.0`.
 
-`latest` only exists after the first version tag; until then set `LOGIS_VERSION=edge`. After the first workflow run, set both packages to public once on GitHub (profile, Packages, package, Package settings, Change visibility). Building on the mini PC instead of pulling: `docker compose up -d --build`.
+`latest` only exists after the first version tag; until then set `LOGIS_VERSION=edge`. Both packages are public, so pulling needs no sign-in. Building on the server instead of pulling: `docker compose up -d --build`.
 
 ### Important settings (`.env`)
 
@@ -63,14 +92,16 @@ GitHub Actions runs all tests on every push and publishes the images `ghcr.io/ma
 |---|---|
 | `LOGIS_BIND`, `LOGIS_PORT` | Address and port of the only published port. Default `127.0.0.1:8080`, i.e. reachable only for a proxy on the same host. |
 | `LOGIS_TRUSTED_PROXIES` | Addresses or networks whose `X-Forwarded-For` counts as the real client IP, comma-separated |
-| `LOGIS_PUBLIC_URL` | Address users open Logis under, e.g. `https://logis.example.org`. Enables passkeys, which are bound to this domain (see Users), and is used for links in notifications. Empty: no passkeys and no links. |
-| `LOGIS_ENCRYPTION_KEY` | Key for the TOTP secrets, 32 bytes in Base64. **Back it up separately from the backups!** |
+| `LOGIS_PUBLIC_URL` | Address users open Logis under, e.g. `https://logis.example.org`. Enables passkeys, which are bound to this domain (see Users), and is used for links in mails and notifications. Empty: no passkeys, no links in notifications, and no invitations or password links by mail. |
+| `LOGIS_ENCRYPTION_KEY` | Key for the stored secrets (TOTP, passwords of mailboxes and the mail server), 32 bytes in Base64. **Back it up separately from the backups!** |
 | `LOGIS_ADMIN_USERNAME`, `LOGIS_ADMIN_PASSWORD` | Initial admin, used only at the very first start. At least 12 characters. |
 | `LOGIS_MODULES_<MODULE>_ENABLED` | Switch a module on or off: `LOGIS_MODULES_VACATIONRENTAL_ENABLED` (vacation rental) and `LOGIS_MODULES_LONGTERMRENTAL_ENABLED` (long-term rental), both on by default. A module that is off keeps its data. |
 | `LOGIS_AI_ENABLED`, `LOGIS_ANTHROPIC_API_KEY`, `LOGIS_AI_MODEL` | Optional AI fallback of the mail import (see Vacation rental > Mail import). Off by default; model default `claude-opus-5-5`. |
+| `LOGIS_GEOIP_ENABLED` | Locations of sign-ins from a local database (see Security at a glance). On by default. |
+| `LOGIS_SESSION_COOKIE_SECURE` | On by default: the session cookie is only sent over HTTPS. Set it to `false` only for a test stack opened over plain http. |
 | `BACKUP_TIME`, `BACKUP_RETENTION_DAYS` | Time of the daily backup and retention in days |
 
-> **Key lost?** Without `LOGIS_ENCRYPTION_KEY` the stored TOTP secrets can no longer be decrypted. All users then have to set up 2FA again (see Emergency).
+> **Key lost?** Without `LOGIS_ENCRYPTION_KEY` the stored TOTP secrets can no longer be decrypted. All users then have to set up 2FA again (see Emergency), and the passwords of mailboxes and the mail server have to be entered again.
 
 ## Connecting the reverse proxy
 
@@ -114,13 +145,13 @@ http:
 
 ## Users
 
-- Only admins create users, under *Einstellungen > Benutzer*. There is no self-registration.
-- New users set their own password and set up 2FA at their first sign-in.
-- Admins can disable users and reset their password or 2FA. The affected person's sessions and remembered devices end immediately.
+- Only admins invite users, under *Einstellungen > Benutzer*. There is no self-registration. Logis mails the new user a link, valid for 7 days, to choose their password; they set up 2FA at their first sign-in. Admins never set or see a password. Inviting needs an outgoing mail server and `LOGIS_PUBLIC_URL`.
+- **Forgotten password:** „Passwort vergessen?“ on the sign-in page mails a link to choose a new one, valid for 1 hour. 2FA stays as it is.
+- Admins can disable users and reset their password (by a mailed link, valid for 24 hours) or 2FA. The affected person's sessions and remembered devices end immediately.
 - Under *Mein Konto* everyone changes their password and generates new recovery codes.
 - **Passkeys** (when `LOGIS_PUBLIC_URL` is set): under *Mein Konto* everyone can add passkeys after confirming their password. „Mit Passkey anmelden“ then signs in with Face ID, Touch ID or the device PIN, without password or code. 2FA stays mandatory as the way back. Resetting a user's 2FA also deletes their passkeys.
   - Passkeys are bound to the domain in `LOGIS_PUBLIC_URL`. **Changing the domain later makes all existing passkeys unusable**; users then sign in with password and code and add new ones.
-- **E-mail addresses:** every new user needs an e-mail address, entered by the admin. Users created earlier see a notice until they have one; an admin can add it in the user management. Under *Mein Konto* users change their address themselves: Logis sends a 6-digit code to the new address (valid 30 minutes, 5 attempts), and the old address is told about the change. This needs an outgoing mail server.
+- **E-mail addresses:** every new user needs an e-mail address, entered by the admin. Users without one, such as the initial admin, see a notice until they have one. Under *Mein Konto* users change their address themselves: Logis sends a 6-digit code to the new address (valid 30 minutes, 5 attempts), and the old address is told about the change. This needs an outgoing mail server.
 - **Warnings about new sign-ins:** after a complete sign-in from a new device (a browser that never signed in to this account) or from a country the user has not signed in from in the last 180 days, Logis sends „Neue Anmeldung bei Logis“ to the user's address, naming time, browser and system, and location. The very first sign-in sends nothing. The mail cannot be switched off; the warning can additionally go through Pushover (see Notifications). A remembered device („Angemeldet bleiben“) that shows up in another country is signed out. Logis keeps a history of sign-ins for 180 days, without IP addresses. This needs an outgoing mail server and the user's e-mail address.
 - **Outgoing mail server:** under *Einstellungen > E-Mail-Versand* an admin enters SMTP server, port, encryption (none, STARTTLS, SSL/TLS), username, password and sender. Saving tests the connection; „Testmail senden“ checks delivery. The password is stored encrypted and never shown. Without this configuration Logis sends no mail.
 - **Mail-Export for admins:** under *Einstellungen > Mail-Export* an admin downloads a ZIP of stored mails (one `.eml` per mail plus `index.csv`), filtered by mailbox, period, result and agency, for example to improve the recognition of new agency formats. Only mailboxes whose owners switched on „Admins dürfen meine Mails pseudonymisiert exportieren“ in their mailbox settings are offered.
@@ -153,6 +184,7 @@ Pushover is a service outside Logis. The backend connects to `api.pushover.net` 
 
 - **Zu erledigen:** inbox mails waiting for a unit, with a proposed change or not recognised, and bookings awaiting review; each count links to its list.
 - **Nächste An- und Abreisen** (7, 14 or 30 days), **Belegung** (current year, optionally with the previous year) and **Einnahmen** (settled net up to today against the previous year), each for one unit or all; only while *Ferienvermietung* is active.
+- **Mietrückstände:** tenancies with an overdue month, largest arrears first; only while *Dauervermietung* is active.
 - **Kontostände** (all or selected accounts) and **Letzte Transaktionen** (5 or 10, one account or all).
 
 Tiles show only what the user may see. A tile set to a unit or account the user no longer sees says „Nicht mehr verfügbar“.
@@ -186,26 +218,33 @@ Tiles show only what the user may see. A tile set to a unit or account the user 
 
   The effective role on a unit is the higher of the property role and the unit role. Whoever only has a share on a unit sees the property's name and address and that unit, but no other units and nothing attributed to the property as a whole.
 - **Attributed transactions:** A transaction can be attributed to a property or a unit (field *Objekt* in the transaction dialog). This needs *Bearbeiten* on the account and on the property or unit. People who see the property or unit but not the account can read these transactions without account name, balance or note; changing them still requires rights on the account. Transfers cannot be attributed.
-- **Finances on the property:** The property page shows *Finanzen*: income, expenses and result per month and year, and every item of the year. *+ Kosten* records a cost (e.g. a repair) directly on the property or one of its units, with category, recipient, note and receipts (PDF or image, at most 10 MB each). No account is needed. Settled vacation rental statements appear automatically: the gross amount as income, commission and cleaning as expenses, all on the statement date. Transactions attributed to the property are listed separately and do not count in the result; linking them to costs comes with the bank import. Recording costs needs *Bearbeiten* on the property or unit. Costs on the property as a whole are visible only to people with a role on the property.
+- **Finances on the property:** The property page shows *Finanzen*: income, expenses and result per month and year, and every item of the year. *+ Kosten* records a cost (e.g. a repair) directly on the property or one of its units, with category, recipient, note and receipts (PDF or image, at most 10 MB each). No account is needed. Settled vacation rental statements appear automatically: the gross amount as income, commission and cleaning as expenses, all on the statement date. Rent payments of the long-term rental appear as income on the payment date. Transactions attributed to the property are listed separately and do not count in the result; *Als Kosten übernehmen* turns an expense among them into a cost. Recording costs needs *Bearbeiten* on the property or unit. Costs on the property as a whole are visible only to people with a role on the property.
+- **Allocation of costs** (*Umlage*): each cost says whether and how it is passed on to the tenants: by living area, by persons, equally per unit or by consumption. A cost on a single unit is passed on in full or not at all. This is the basis of the utility statements.
+- **Meters** (*Zähler*) for heating, hot water, cold water and electricity belong to a unit or the whole property and take dated readings, optionally with a photo.
+- **Documents** of a unit, such as condition photos, readings or floor plans, are kept on the property page (PDF or image, at most 10 MB each).
 - **Deleting** a property is only possible while no transactions, costs, bookings or tenancies refer to it; otherwise archive it.
 
 ## Vacation rental
 
 The module *Ferienvermietung* records stays in units with the usage *Ferienvermietung*. Rights come from the unit: *Lesen* on the property or unit shows bookings and statements, *Bearbeiten* records and changes them.
 
-- **Bookings** (*Buchungen*, *Kalender*): arrival, departure, booking number of the provider, channel, guests, expected rent and the guest. *+ Buchung* at the top right opens the same dialog in the grid and the calendar. Stays of a unit must not overlap; arrival on another stay's departure day is fine. A cancelled booking keeps its data and frees the calendar.
+- **Bookings** (*Buchungen*, *Kalender*): arrival, departure, booking number, agency, guests, pets, expected rent, the guest and a note. *+ Buchung* at the top right opens the same dialog in the grid and the calendar. Stays of a unit must not overlap; arrival on another stay's departure day is fine. A cancelled booking keeps its data and frees the calendar.
+- **Owner use** (*Eigenbelegung*): tap the first and the last day in the calendar. Labels name who stayed and are managed under *Labels*. Logis prepares the mail that asks the managing agency to block the period, to copy or to open in the mail program.
+- **Calendar subscription** (*Abonnieren* in the calendar): a secret, revocable link for Google, Apple or Outlook calendar, e.g. for the cleaning service. Guest names are only included if chosen.
+- **Agencies** (*Vermittler*): one list shared by all users, with contact address and the names used in mails. An agency that others use too can only be changed or merged by an admin.
 - **Documents** such as the provider's booking confirmation can be attached to a booking (PDF or image, at most 10 MB each).
-- **Statements** (*Abrechnungen*): one per unit and statement of the service provider. Assign the bookings with gross, commission and cleaning; net and payout are computed. A booking on a statement counts as settled; a cancelled booking can carry a cancellation payout.
+- **Statements** (*Abrechnungen*): one per unit and statement of the service provider. Assign the bookings with gross, commission and cleaning; net and payout are computed. A booking on a statement counts as settled; a cancelled booking can carry a cancellation payout. A statement is *zu prüfen* while it has rows without a booking or its payout differs from the one the agency states.
+- **Service invoices** (*Rechnungen*): invoices of caretakers and cleaning services arrive as PDF by mail. Logis matches their stays with the bookings; *Bestätigen* turns the invoice into costs of the unit.
 - **Auswertung:** booked nights and occupancy per month (stays across a month boundary are split by night), settled net income on the statement date and planned rent in the month of arrival. Charts above the table show occupancy (with owner use) and income per month; „Vorjahr einblenden“ adds the previous year as a dashed line and as table columns. „Alle Einheiten“ compares every unit you can see across properties, with a total row.
 - **Guest data:** Name, address, phone and email are stored. Only people with *Bearbeiten* see the contact data and the documents; *Lesen* shows the guest name only. Guest data is never deleted automatically: *Gastdaten löschen* in the booking removes name and contact data for good and keeps the booking and its amounts. Documents stay and have to be deleted one by one, because they usually contain guest data too.
 
 ### Mail import
 
-Logis can read the booking mails of the rental agencies (confirmations, short-notice notices, changes, cancellations) from an IMAP mailbox and prepare bookings for you to confirm.
+Logis can read the booking mails of the rental agencies (confirmations, short-notice notices, changes, cancellations, statements) from an IMAP mailbox and prepare bookings and statements for you to check.
 
 - **Set up** under *Posteingang* (group *Allgemein*); the inbox is part of the core, vacation rental handles the booking mails in it: IMAP server, port, user, password, folder and a cut-off date. Best use a separate folder or address that only receives the agency mails (a filter rule or forwarding in your mail account). Mails you forward yourself work too, inline ("WG:", "Fwd:") or as an attachment. The password is stored encrypted with `LOGIS_ENCRYPTION_KEY`. Logis polls every 5 minutes, only mails from the cut-off date on, and never changes or deletes anything in the mailbox. Older mails can be fetched once from a chosen date.
-- **Recognised by rules:** Fewo & Meer (confirmation, Last-Minute, cancellation) and Holidu/DS Destination Solutions (confirmation). For the first mail of a property, assign its unit once; Logis remembers it per agency.
-- **Result:** A new booking number becomes a booking marked *zu prüfen* (it already blocks the calendar); a change or cancellation is proposed on the existing booking. Confirm, apply or discard it in the booking dialog. The original mail is attached to the booking as `.eml`.
+- **Recognised by rules:** Fewo & Meer (confirmation, Last-Minute, extension, cancellation, owner block, statement with PDF), Holidu/DS Destination Solutions (confirmation, statement notice) and service invoices with a PDF. Statements and service invoices are never sent to the AI. For the first mail of a property, assign its unit once; Logis remembers it per agency.
+- **Result:** A new booking number becomes a booking marked *zu prüfen* (it already blocks the calendar); a change or cancellation is proposed on the existing booking. Confirm, apply or discard it on the booking page, which shows the mail next to the data and marks where each value was found; *Prüfen* in the list goes through all of them in turn. The original mail is attached to the booking as `.eml`.
 - **AI fallback (optional):** With `LOGIS_AI_ENABLED=true` and `LOGIS_ANTHROPIC_API_KEY`, mails no rule recognises are read by Claude (`LOGIS_AI_MODEL`). **The mail text, including guest data, is then sent to Anthropic.** Without AI, such mails stay in the inbox as *Nicht erkannt*.
 - **Privacy:** The inbox is visible only to its owner. Deleting a mail there removes its content and guest data; the copy attached to a booking stays until you delete that document.
 - **Network:** The backend reaches the IMAP server (and the Claude API) through the compose network `egress`, which only allows outbound connections; database and backup have no access to the outside.
@@ -214,8 +253,10 @@ Logis can read the booking mails of the rental agencies (confirmations, short-no
 
 The module *Dauervermietung* records tenancies of units with the usage *Dauermiete*. Rights come from the unit: *Lesen* on the property or unit shows the tenancies, *Bearbeiten* records and changes them. Switch the module off with `LOGIS_MODULES_LONGTERMRENTAL_ENABLED=false`; its data stays.
 
-- **Tenancies** (*Mietverhältnisse*): unit, start, an optional end (the last day), one or more tenants and the rent. A unit has one tenancy at a time; the next one can start the day after the previous one ended. The list shows running and future tenancies and can be filtered by property, unit and state (*laufend*, *künftig*, *beendet*). *Beenden* enters the end date.
-- **Rent history** (*Mietverlauf*): the rent consists of cold rent, the advance payment for utilities and further items such as a parking space. *Miete ändern* adds a rent valid from a later date and keeps the earlier ones; the tenancy shows the rent valid today. Rent adjustments are entered by hand; payments and utility statements are not part of the module yet.
+- **Tenancies** (*Mietverhältnisse*): unit, start, an optional end (the last day), one or more tenants, the number of occupants and the rent. A unit has one tenancy at a time; the next one can start the day after the previous one ended. The list shows running and future tenancies and can be filtered by property, unit and state (*laufend*, *künftig*, *beendet*). *Beenden* enters the end date.
+- **Rent history** (*Mietverlauf*): the rent consists of cold rent, the advance payment for utilities and further items such as a parking space. *Miete ändern* adds a rent valid from a later date and keeps the earlier ones; the tenancy shows the rent valid today. Rent adjustments are entered by hand.
+- **Rent payments** (*Mietkonto*): a payment creates a transaction in the chosen account and settles the oldest open month first. The rent account shows what is due, paid and open per month; a month is overdue after its third working day.
+- **Utility statements** (*Nebenkostenabrechnungen*): a statement shares the allocable costs of a property in a period among its tenancies, by default for the previous year, and sets them against the advance payments. *Abrechnen* freezes it, creates a PDF per tenancy and books the result in the rent account; *An Mieter senden* mails the PDF. *Stornieren* makes it a draft again. Vacancy is the owner's share.
 - **Deposit** (*Kaution*): the agreed amount and the day it was received; without that day it shows as *offen*.
 - **Documents** such as the rental contract can be attached to a tenancy (PDF or image, at most 10 MB each).
 - **Units** (*Einheiten*): every unit in long-term rental with its tenant and rent, or *Leerstand* with the day since when it has been vacant.
@@ -246,7 +287,7 @@ The `.env` must contain the same `LOGIS_ENCRYPTION_KEY` as when the backup was c
 
 ## Emergency: admin locked out
 
-Run the following commands on the mini PC in the Logis directory. Afterwards every session of the user ends.
+Run the following commands on the server in the Logis directory. Afterwards every session of the user ends.
 
 **2FA lost** (phone gone and no recovery codes left): 2FA is reset and set up again at the next sign-in.
 
@@ -355,3 +396,9 @@ npx playwright test                 # npx playwright test --project=phone for on
 - „Angemeldet bleiben“ sets a second cookie `LOGIS_REMEMBER` (same attributes, path `/api`). The database stores only a hash of it. Its token changes on every new session; a replayed old token or a different browser or operating system ends the device. The durations are set by `logis.auth.remember-me.sliding` (default `30d`) and `logis.auth.remember-me.absolute` (default `90d`). Password changes, admin resets and disabling a user end all remembered devices.
 - Responses carry the headers HSTS, CSP, `X-Frame-Options`, `nosniff` and `Referrer-Policy`. Error responses contain no internal details.
 - Backend and database are reachable only in the internal Docker network. `/actuator` is not reachable from outside.
+
+## Product website
+
+`website/` holds the German product website, plain HTML and CSS without a build step. The workflow `pages.yml` publishes it to <https://marc2016.github.io/Logis/> on every push to `main` that changes it. This needs *Settings > Pages > Source: GitHub Actions* in the repository.
+
+Preview it with `python3 -m http.server -d website 8000`. Screenshots come from the development stack with its invented data (user `anna`); never use screenshots of a real installation. `website/assets/logo.svg` is a copy of `frontend/public/favicon.svg`.
