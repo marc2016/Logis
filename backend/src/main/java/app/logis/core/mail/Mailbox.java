@@ -1,13 +1,25 @@
 package app.logis.core.mail;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** One IMAP mailbox per user; the password is stored encrypted. */
 @Entity
@@ -30,8 +42,11 @@ class Mailbox {
     @Column(name = "password_enc", nullable = false)
     private String passwordEnc;
 
-    @Column(nullable = false)
-    private String folder;
+    /** The folders Logis fetches, each with its own time of the last poll. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "mailbox_folders", schema = "core", joinColumns = @JoinColumn(name = "owner_user_id"))
+    @OrderBy("name")
+    private List<MailboxFolder> folders = new ArrayList<>();
 
     @Column(name = "use_tls", nullable = false)
     private boolean useTls;
@@ -86,8 +101,27 @@ class Mailbox {
         return passwordEnc;
     }
 
-    String getFolder() {
-        return folder;
+    List<String> getFolders() {
+        return folders.stream().map(MailboxFolder::name).toList();
+    }
+
+    /** Whether the settings lead to the same account, so that its folders are the ones known already. */
+    boolean sameAccount(String host, String username) {
+        return host.equalsIgnoreCase(this.host) && username.equals(this.username);
+    }
+
+    /**
+     * Where a poll starts in each folder: at the cut-off date, or one day before the folder's last successful poll if
+     * that is later. A newly chosen folder therefore starts at the cut-off date.
+     */
+    Map<String, LocalDate> pollStarts(ZoneId zone) {
+        var starts = new LinkedHashMap<String, LocalDate>();
+        for (var folder : folders) {
+            var last = folder.lastPollAt() == null ? cutoffDate
+                    : LocalDate.ofInstant(folder.lastPollAt(), zone).minusDays(1);
+            starts.put(folder.name(), last.isAfter(cutoffDate) ? last : cutoffDate);
+        }
+        return starts;
     }
 
     boolean isUseTls() {
@@ -110,16 +144,32 @@ class Mailbox {
         return lastError;
     }
 
-    void apply(String host, int port, String username, String passwordEnc, String folder, boolean useTls,
-            LocalDate cutoffDate, boolean enabled) {
+    void apply(String host, int port, String username, String passwordEnc, Collection<String> folders,
+            boolean useTls, LocalDate cutoffDate, boolean enabled) {
+        choose(folders, sameAccount(host, username));
         this.host = host;
         this.port = port;
         this.username = username;
         this.passwordEnc = passwordEnc;
-        this.folder = folder;
         this.useTls = useTls;
         this.cutoffDate = cutoffDate;
         this.enabled = enabled;
+    }
+
+    /** Folders that stay chosen keep their time of the last poll, unless they belong to another account now. */
+    private void choose(Collection<String> names, boolean sameAccount) {
+        var known = new HashMap<String, MailboxFolder>();
+        if (sameAccount) {
+            folders.forEach(folder -> known.put(folder.name(), folder));
+        }
+        var chosen = names.stream().map(name -> known.getOrDefault(name, new MailboxFolder(name, null))).toList();
+        folders.clear();
+        folders.addAll(chosen);
+    }
+
+    /** Records a successful poll of these folders. */
+    void foldersPolled(Collection<String> names, Instant at) {
+        folders.replaceAll(folder -> names.contains(folder.name()) ? new MailboxFolder(folder.name(), at) : folder);
     }
 
     boolean isAdminExportAllowed() {

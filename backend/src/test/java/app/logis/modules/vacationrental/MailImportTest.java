@@ -52,7 +52,7 @@ class MailImportTest extends VacationRentalTest {
     private org.springframework.test.web.servlet.ResultActions saveMailbox(Actor actor, String password)
             throws Exception {
         var body = new HashMap<String, Object>(Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
-                "username", "anna", "folder", "INBOX", "useTls", false, "cutoffDate", "2026-11-01",
+                "username", "anna", "folders", List.of("INBOX"), "useTls", false, "cutoffDate", "2026-11-01",
                 "enabled", true));
         if (password != null) {
             body.put("password", password);

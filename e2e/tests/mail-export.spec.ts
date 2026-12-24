@@ -10,7 +10,7 @@ test('an admin exports pseudonymized mails of a consenting mailbox', async ({ pa
   const guest = 'Lotte Exportgast'
   await deliver(address, fewoConfirmation({ to: address, object: `Haus ${ref}`, ref, arrival: '2027-03-01', departure: '2027-03-05', guest }))
   await call(api, 'PUT', '/api/mail/mailbox', {
-    host: IMAP_HOST, port: IMAP_PORT, username: address, password: 'beliebig', folder: 'INBOX', useTls: false,
+    host: IMAP_HOST, port: IMAP_PORT, username: address, password: 'beliebig', folders: ['INBOX'], useTls: false,
     cutoffDate: '2020-01-01', enabled: true,
   })
   await call(api, 'POST', '/api/mail/mailbox/poll')

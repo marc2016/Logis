@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -113,22 +115,17 @@ class MailService {
     }
 
     /**
-     * Reserves the mailbox for a regular poll: from the cut-off date, or one day before the last successful poll if
-     * that is later. Returns null for a missing or disabled mailbox, and if a fetch runs and {@code failIfRunning}
-     * is false; throws 409 if it is true.
+     * Reserves the mailbox for a regular poll; each folder has its own start (see {@link Mailbox#pollStarts}), and the
+     * run shows the earliest. Returns null for a missing or disabled mailbox, and if a fetch runs and
+     * {@code failIfRunning} is false; throws 409 if it is true.
      */
     FetchRun beginPoll(Long ownerId, boolean failIfRunning) {
         var mailbox = mailboxes.findById(ownerId).orElse(null);
         if (mailbox == null || !mailbox.isEnabled()) {
             return null;
         }
-        var since = mailbox.getCutoffDate();
-        if (mailbox.getLastPollAt() != null) {
-            var last = LocalDate.ofInstant(mailbox.getLastPollAt(), ZONE).minusDays(1);
-            if (last.isAfter(since)) {
-                since = last;
-            }
-        }
+        var since = mailbox.pollStarts(ZONE).values().stream().min(Comparator.naturalOrder())
+                .orElse(mailbox.getCutoffDate());
         var run = reserve(ownerId, FetchRun.Kind.POLL, since);
         if (run == null && failIfRunning) {
             throw ApiException.conflict(ALREADY_RUNNING);
@@ -171,11 +168,14 @@ class MailService {
         var owner = run.ownerUserId();
         String error = null;
         var failedBefore = false;
+        Mailbox mailbox = null;
+        var failedFolders = List.<String>of();
         try {
-            var mailbox = mailboxes.findById(owner)
+            mailbox = mailboxes.findById(owner)
                     .orElseThrow(() -> new IllegalStateException("Mailbox of user " + owner + " is gone"));
             failedBefore = mailbox.getLastError() != null;
-            imap.fetchSince(config(mailbox), run.from(), id -> mails.existsByOwnerUserIdAndMessageId(owner, id),
+            failedFolders = imap.fetchSince(config(mailbox), starts(run, mailbox),
+                    id -> mails.existsByOwnerUserIdAndMessageId(owner, id),
                     new ImapClient.Listener() {
                         public void onTotal(int total) {
                             run.total(total);
@@ -189,6 +189,9 @@ class MailService {
                             run.checked(false);
                         }
                     });
+            if (!failedFolders.isEmpty()) {
+                error = "Abruf fehlgeschlagen für Ordner: " + String.join(", ", failedFolders);
+            }
         } catch (ImapClient.ImapException e) {
             error = "Abruf fehlgeschlagen: " + e.getMessage();
             log.info("Mail fetch for user {} failed: {}", owner, e.getMessage());
@@ -201,13 +204,30 @@ class MailService {
         var fresh = mailboxes.findById(owner).orElse(null);
         if (fresh != null) {
             fresh.polled(clock.instant(), error);
+            var completed = error == null || !failedFolders.isEmpty();
+            // The settings may have changed meanwhile: only folders of the account that was read count as polled.
+            if (run.kind() == FetchRun.Kind.POLL && completed
+                    && fresh.sameAccount(mailbox.getHost(), mailbox.getUsername())) {
+                var polled = new HashSet<>(mailbox.getFolders());
+                failedFolders.forEach(polled::remove);
+                fresh.foldersPolled(polled, clock.instant());
+            }
             mailboxes.save(fresh);
         }
-        notifyAfter(run, error != null && !failedBefore);
+        notifyAfter(run, error != null && !failedBefore, !failedFolders.isEmpty());
+    }
+
+    private static Map<String, LocalDate> starts(FetchRun run, Mailbox mailbox) {
+        if (run.kind() == FetchRun.Kind.POLL) {
+            return mailbox.pollStarts(ZONE);
+        }
+        var starts = new LinkedHashMap<String, LocalDate>();
+        mailbox.getFolders().forEach(folder -> starts.put(folder, run.from()));
+        return starts;
     }
 
     /** One notification per poll for the mails that need attention, and one when the regular poll starts failing. */
-    private void notifyAfter(FetchRun run, boolean startedFailing) {
+    private void notifyAfter(FetchRun run, boolean startedFailing, boolean onlySomeFolders) {
         if (run.kind() != FetchRun.Kind.POLL) {
             return;
         }
@@ -225,7 +245,9 @@ class MailService {
         }
         // Only the scheduler's poll: a fetch the user starts shows its error on the page.
         if (startedFailing && run.isAutomatic()) {
-            var text = "Logis konnte dein Postfach nicht abrufen. Bis der Abruf wieder klappt, werden keine neuen "
+            var text = onlySomeFolders ? "Logis konnte nicht alle Ordner deines Postfachs abrufen. Bis das wieder klappt, "
+                    + "fehlen E-Mails aus diesen Ordnern. Bitte prüfe die Einstellungen des Postfachs im Posteingang."
+                    : "Logis konnte dein Postfach nicht abrufen. Bis der Abruf wieder klappt, werden keine neuen "
                     + "E-Mails verarbeitet. Bitte prüfe die Einstellungen des Postfachs im Posteingang.";
             notifications.send(FETCH_FAILED.key(), owner,
                     new Notification("Postfach-Abruf fehlgeschlagen", text, text + "\n", INBOX_PATH));
@@ -368,6 +390,6 @@ class MailService {
 
     ImapClient.Config config(Mailbox mailbox) {
         return new ImapClient.Config(mailbox.getHost(), mailbox.getPort(), mailbox.getUsername(),
-                cipher.decrypt(mailbox.getPasswordEnc()), mailbox.getFolder(), mailbox.isUseTls());
+                cipher.decrypt(mailbox.getPasswordEnc()), mailbox.isUseTls());
     }
 }

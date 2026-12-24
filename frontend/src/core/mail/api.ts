@@ -7,7 +7,7 @@ export interface MailboxSettings {
   port: number | null
   username: string | null
   hasPassword: boolean
-  folder: string | null
+  folders: string[] | null
   useTls: boolean | null
   cutoffDate: string | null
   enabled: boolean | null
@@ -19,7 +19,15 @@ export interface MailboxSettings {
   lastExport: { at: string; mailCount: number; adminName: string } | null
 }
 
-/** Progress of the current or last fetch of the mailbox; `total` is null until the folder has been searched. */
+/** A folder of the mail account; `depth` counts the listed folders above it. */
+export interface MailFolder {
+  name: string
+  label: string
+  depth: number
+  selectable: boolean
+}
+
+/** Progress of the current or last fetch of the mailbox; `total` is null until the folders have been searched. */
 export interface FetchStatus {
   kind: 'POLL' | 'OLDER'
   from: string

@@ -123,7 +123,7 @@ class MailNotificationsTest extends IntegrationTest {
         userId = user.id();
         session = login(user);
         var body = Map.of("host", "localhost", "port", greenMail.getImap().getPort(), "username", "anna",
-                "password", "geheim", "folder", "INBOX", "useTls", false, "cutoffDate", "2026-01-01", "enabled", true);
+                "password", "geheim", "folders", List.of("INBOX"), "useTls", false, "cutoffDate", "2026-01-01", "enabled", true);
         mvc.perform(put("/api/mail/mailbox").with(csrf()).session(session).contentType("application/json")
                 .content(json.writeValueAsString(body))).andExpect(status().isOk());
         TestChannels.switchOn(jdbc, userId, "core.mailAttention", "core.mailFetchFailed");
