@@ -255,9 +255,10 @@ class ServiceInvoicesTest extends VacationRentalTest {
         var nextId = ((Number) next.get("linkId")).longValue();
         getWith("/api/vacationrental/invoices/" + nextId, anna.session())
                 .andExpect(jsonPath("$.unit.id").value(unit))
-                .andExpect(jsonPath("$.positions[0].categoryId").value(category("Gebühren")))
-                .andExpect(jsonPath("$.positions[2].categoryId").value(category("Instandhaltung")))
-                .andExpect(jsonPath("$.positions[3].categoryId").doesNotExist());
+                .andExpect(jsonPath("$.positions[0].categoryId").doesNotExist())
+                .andExpect(jsonPath("$.positions[0].suggestedCategoryId").value(category("Gebühren")))
+                .andExpect(jsonPath("$.positions[2].suggestedCategoryId").value(category("Instandhaltung")))
+                .andExpect(jsonPath("$.positions[3].suggestedCategoryId").doesNotExist());
         postJson("/api/vacationrental/invoices/" + nextId + "/discard", Map.of("version", version(nextId)),
                 anna.session()).andExpect(jsonPath("$.state").value("DISCARDED"));
 
@@ -269,6 +270,52 @@ class ServiceInvoicesTest extends VacationRentalTest {
                 unit)).isZero();
         getWith("/api/vacationrental/bookings/" + matched + "/invoice-costs", anna.session())
                 .andExpect(jsonPath("$.total").value("0.00"));
+    }
+
+    // --- Suggest categories --------------------------------------------------------------------
+
+    @Test
+    void aFirstInvoiceGetsCategoriesFromKeywords() throws Exception {
+        var invoice = october();
+        getWith("/api/vacationrental/invoices/" + invoice, anna.session())
+                .andExpect(jsonPath("$.positions[0].suggestedCategoryId").value(category("Nebenkosten")))
+                .andExpect(jsonPath("$.positions[1].suggestedCategoryId").value(category("Nebenkosten")))
+                .andExpect(jsonPath("$.positions[2].suggestedCategoryId").value(category("Nebenkosten")))
+                .andExpect(jsonPath("$.positions[3].suggestedCategoryId").doesNotExist());
+
+        // A suggestion is not a choice: confirming without categories is still rejected.
+        chooseUnit(invoice);
+        postJson("/api/vacationrental/invoices/" + invoice + "/confirm", Map.of("version", version(invoice)),
+                anna.session()).andExpect(status().isBadRequest());
+
+        var nebenkosten = category("Nebenkosten");
+        jdbc.update("UPDATE core.categories SET archived = TRUE WHERE id = ?", nebenkosten);
+        try {
+            getWith("/api/vacationrental/invoices/" + invoice, anna.session())
+                    .andExpect(jsonPath("$.positions[0].suggestedCategoryId").doesNotExist());
+        } finally {
+            jdbc.update("UPDATE core.categories SET archived = FALSE WHERE id = ?", nebenkosten);
+        }
+    }
+
+    @Test
+    void invoicesOnUnitsTheUserCannotEditGiveNoSuggestion() throws Exception {
+        var first = october();
+        chooseUnit(first);
+        postJson("/api/vacationrental/invoices/" + first + "/confirm", Map.of("version", version(first),
+                "categories", categories()), anna.session()).andExpect(status().isOk());
+
+        // The next invoice of the provider is for another home, which Anna shares with Carla.
+        deliver("Rechnung Nr. 4720", ServiceInvoicePdfs.invoice("4720", "30.11.2026", ServiceInvoicePdfs.october(), 20));
+        var next = ((Number) items("Rechnung Nr. 4720").getFirst().get("linkId")).longValue();
+        var other = singleUnitProperty(anna, "Haus Seeblick");
+        putJson("/api/vacationrental/invoices/" + next + "/unit", Map.of("unitId", unitIds(other).getFirst(),
+                "version", version(next)), anna.session())
+                .andExpect(jsonPath("$.positions[0].suggestedCategoryId").value(category("Gebühren")));
+        var carla = actor();
+        share(anna, "property", other, carla, "EDITOR");
+        getWith("/api/vacationrental/invoices/" + next, carla.session())
+                .andExpect(jsonPath("$.positions[0].suggestedCategoryId").value(category("Nebenkosten")));
     }
 
     // --- Access --------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 package app.logis.modules.vacationrental;
 
 import app.logis.core.documents.Documents;
+import app.logis.core.ledger.Categories;
 import app.logis.core.realestate.PropertyCosts;
 import app.logis.core.realestate.UnitSummary;
 import app.logis.core.sharing.ShareRole;
@@ -19,6 +20,7 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,14 +56,16 @@ class ServiceInvoiceService {
     private final BookingRepository bookings;
     private final PropertyCosts costs;
     private final Documents documents;
+    private final Categories categories;
 
     ServiceInvoiceService(ServiceInvoiceStore store, RentalAccess access, BookingRepository bookings,
-            PropertyCosts costs, Documents documents) {
+            PropertyCosts costs, Documents documents, Categories categories) {
         this.store = store;
         this.access = access;
         this.bookings = bookings;
         this.costs = costs;
         this.documents = documents;
+        this.categories = categories;
     }
 
     /** One line of a stay: the positions of one period, with the booking of that period if there is one. */
@@ -69,7 +73,8 @@ class ServiceInvoiceService {
     }
 
     record Details(Invoice invoice, UnitSummary unit, List<Position> positions, List<Stay> stays,
-            List<String> notes, List<ServiceInvoiceStore.Cost> costs, Long documentId) {
+            List<String> notes, List<ServiceInvoiceStore.Cost> costs, Long documentId,
+            Map<Integer, Long> suggestions) {
     }
 
     record Summary(Invoice invoice, UnitSummary unit) {
@@ -92,7 +97,7 @@ class ServiceInvoiceService {
 
     @Transactional(readOnly = true)
     Details get(Long userId, Long id) {
-        return details(require(userId, id));
+        return details(userId, require(userId, id));
     }
 
     @Transactional(readOnly = true)
@@ -111,7 +116,7 @@ class ServiceInvoiceService {
                 .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add), items);
     }
 
-    private Details details(Invoice invoice) {
+    private Details details(Long userId, Invoice invoice) {
         var positions = store.positions(invoice.id());
         var unit = invoice.unitId() == null ? null
                 : access.summaries(List.of(invoice.unitId())).get(invoice.unitId());
@@ -131,7 +136,21 @@ class ServiceInvoiceService {
         }
         var pdf = documents.contents(DOCUMENT_TYPE, invoice.id(), "application/pdf").stream().findFirst()
                 .map(Documents.Stored::id).orElse(null);
-        return new Details(invoice, unit, positions, stays, notes, store.costs(invoice.id()), pdf);
+        return new Details(invoice, unit, positions, stays, notes, store.costs(invoice.id()), pdf,
+                suggestions(userId, invoice, positions));
+    }
+
+    /** Suggested category per line of the positions of an open invoice that still need one. */
+    private Map<Integer, Long> suggestions(Long userId, Invoice invoice, List<Position> positions) {
+        var open = positions.stream().filter(p -> !p.stay() && p.categoryId() == null).toList();
+        if (invoice.state() != State.OPEN || open.isEmpty()) {
+            return Map.of();
+        }
+        var suggester = new InvoiceCategorySuggester(store.knownCategories(invoice.providerId(),
+                editableUnits(userId)), categories.selectableExpenses());
+        var result = new HashMap<Integer, Long>();
+        open.forEach(p -> suggester.suggest(p.description()).ifPresent(c -> result.put(p.line(), c)));
+        return result;
     }
 
     /** Stay positions grouped by period, in order of the invoice, each with the matching booking. */
@@ -180,7 +199,7 @@ class ServiceInvoiceService {
             throw ApiException.conflict(STALE);
         }
         store.rememberUnit(invoice.providerId(), unitId);
-        return details(store.find(id).orElseThrow());
+        return details(userId, store.find(id).orElseThrow());
     }
 
     /** {@code categories}: category per line of the positions that are not stays. */
@@ -218,7 +237,7 @@ class ServiceInvoiceService {
             }
             store.addCost(id, costId, g.bookingId, g.amount);
         }
-        return details(store.find(id).orElseThrow());
+        return details(userId, store.find(id).orElseThrow());
     }
 
     Details discard(Long userId, Long id, Long version) {
@@ -227,7 +246,7 @@ class ServiceInvoiceService {
         if (!store.setState(id, invoice.version(), State.DISCARDED)) {
             throw ApiException.conflict(STALE);
         }
-        return details(store.find(id).orElseThrow());
+        return details(userId, store.find(id).orElseThrow());
     }
 
     Details reopen(Long userId, Long id, Long version) {
@@ -236,7 +255,7 @@ class ServiceInvoiceService {
             throw ApiException.conflict(STALE);
         }
         if (invoice.state() == State.OPEN) {
-            return details(invoice);
+            return details(userId, invoice);
         }
         for (var cost : store.costs(id)) {
             costs.delete(userId, cost.costId());
@@ -245,7 +264,7 @@ class ServiceInvoiceService {
         if (!store.setState(id, invoice.version(), State.OPEN)) {
             throw ApiException.conflict(STALE);
         }
-        return details(store.find(id).orElseThrow());
+        return details(userId, store.find(id).orElseThrow());
     }
 
     // --- Costs (design D3) ---------------------------------------------------------------------

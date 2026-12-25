@@ -30,10 +30,14 @@ test('a service invoice from a mail becomes costs of the unit and of its booking
   await expect(page.getByRole('table', { name: 'Aufenthalte' }).getByRole('link', { name: 'Erika Musterfrau' })).toBeVisible()
 
   const others = page.getByRole('table', { name: 'Weitere Positionen' })
+  // Keywords suggest a category for every position; the user changes them.
+  await expect(others.getByText('Vorschlag', { exact: true })).toHaveCount(3)
+  await expect(others.getByRole('row', { name: /Hecke/ }).getByRole('combobox')).toHaveText('Nebenkosten')
   for (const [position, category] of [['Hausbetreuung', 'Gebühren'], ['Mülltonnen', 'Gebühren'], ['Hecke', 'Sonstige Ausgaben']]) {
     await others.getByRole('row', { name: new RegExp(position) }).getByRole('combobox').click()
     await page.getByRole('option', { name: category, exact: true }).click()
   }
+  await expect(others.getByText('Vorschlag', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Bestätigen' }).click()
   await expect(page.getByText('4 Kosten der Einheit angelegt, zusammen 487,19 €.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Wieder öffnen' })).toBeVisible()

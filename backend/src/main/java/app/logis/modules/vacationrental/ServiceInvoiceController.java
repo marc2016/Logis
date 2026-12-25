@@ -49,7 +49,7 @@ class ServiceInvoiceController {
 
     record PositionView(int line, int position, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal quantity,
             String description, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal net, LocalDate stayFrom,
-            LocalDate stayTo, Long categoryId) {
+            LocalDate stayTo, Long categoryId, Long suggestedCategoryId) {
     }
 
     record StayView(LocalDate from, LocalDate to, Long bookingId, String guest,
@@ -72,7 +72,8 @@ class ServiceInvoiceController {
             return new DetailsView(i.id(), i.provider(), i.number(), i.date(), i.net(), i.vatRate(), i.vat(),
                     i.gross(), i.sumDiffers(), i.state().name(), i.version(), unitView(d.unit()),
                     d.positions().stream().map(p -> new PositionView(p.line(), p.position(), p.quantity(),
-                            p.description(), p.net(), p.stayFrom(), p.stayTo(), p.categoryId())).toList(),
+                            p.description(), p.net(), p.stayFrom(), p.stayTo(), p.categoryId(),
+                            d.suggestions().get(p.line()))).toList(),
                     d.stays().stream().map(s -> new StayView(s.from(), s.to(), s.bookingId(), s.guest(), s.net(),
                             s.lines())).toList(),
                     d.notes(),

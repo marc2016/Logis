@@ -9,8 +9,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.util.HashMap;
-import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -66,33 +64,11 @@ class ServiceInvoiceImport {
         var unitId = provider.unitId() != null && RentalAccess.canEdit(access.role(provider.unitId(), ownerId)
                 .orElse(null)) ? provider.unitId() : null;
         var id = store.create(provider.id(), unitId, read, clock.instant());
-        suggestCategories(provider.id(), id);
         var fileName = pdf.fileName() != null && !pdf.fileName().isBlank() ? pdf.fileName()
                 : "Rechnung " + read.number() + ".pdf";
         documents.store(ServiceInvoiceService.DOCUMENT_TYPE, id, fileName, "application/pdf", pdf.content());
         var detail = unitId == null ? CHOOSE_UNIT : !read.sumMatches() ? SUM_DIFFERS : null;
         return handled(CREATED, detail, provider.name(), read.number(), id);
-    }
-
-    /** Categories from the positions with the same description in the provider's last confirmed invoice. */
-    private void suggestCategories(Long providerId, Long invoiceId) {
-        var last = store.lastConfirmed(providerId).filter(id -> !id.equals(invoiceId));
-        if (last.isEmpty()) {
-            return;
-        }
-        var known = new HashMap<String, Long>();
-        store.positions(last.get()).stream().filter(p -> p.categoryId() != null)
-                .forEach(p -> known.putIfAbsent(key(p.description()), p.categoryId()));
-        for (var p : store.positions(invoiceId)) {
-            var category = known.get(key(p.description()));
-            if (!p.stay() && category != null) {
-                store.setCategory(invoiceId, p.line(), category);
-            }
-        }
-    }
-
-    private static String key(String description) {
-        return description.strip().replaceAll("\\s+", " ").toLowerCase(Locale.GERMAN);
     }
 
     /** The sender's display name, else the address. */

@@ -31,10 +31,10 @@ function invoice(overrides: Partial<Invoice> = {}): Invoice {
     version: 1,
     unit: { id: 70, name: 'Haus Waldeck', propertyName: 'Haus Waldeck', propertyMultiUnit: false },
     positions: [
-      { line: 1, position: 1, quantity: '1.00', description: 'Hausbetreuung und Garten', net: '90.00', stayFrom: null, stayTo: null, categoryId: 7 },
-      { line: 2, position: 2, quantity: '1.50', description: 'Hecke geschnitten', net: '15.60', stayFrom: null, stayTo: null, categoryId: null },
-      { line: 3, position: 3, quantity: '1.00', description: 'Endreinigung, Mieter Fam. Musterfrau v. 05.10.26 - 08.10.2026', net: '56.45', stayFrom: '2026-10-05', stayTo: '2026-10-08', categoryId: null },
-      { line: 4, position: 4, quantity: '1.00', description: 'Endreinigung, Mieter Fam. Beispiel v. 27.10.26 - 03.11.2026', net: '56.45', stayFrom: '2026-10-27', stayTo: '2026-11-03', categoryId: null },
+      { line: 1, position: 1, quantity: '1.00', description: 'Hausbetreuung und Garten', net: '90.00', stayFrom: null, stayTo: null, categoryId: 7, suggestedCategoryId: null },
+      { line: 2, position: 2, quantity: '1.50', description: 'Hecke geschnitten', net: '15.60', stayFrom: null, stayTo: null, categoryId: null, suggestedCategoryId: null },
+      { line: 3, position: 3, quantity: '1.00', description: 'Endreinigung, Mieter Fam. Musterfrau v. 05.10.26 - 08.10.2026', net: '56.45', stayFrom: '2026-10-05', stayTo: '2026-10-08', categoryId: null, suggestedCategoryId: null },
+      { line: 4, position: 4, quantity: '1.00', description: 'Endreinigung, Mieter Fam. Beispiel v. 27.10.26 - 03.11.2026', net: '56.45', stayFrom: '2026-10-27', stayTo: '2026-11-03', categoryId: null, suggestedCategoryId: null },
     ],
     stays: [
       { from: '2026-10-05', to: '2026-10-08', bookingId: 500, guest: 'Erika Musterfrau', net: '56.45', lines: [3] },
@@ -96,6 +96,43 @@ describe('Service invoices', () => {
     await waitFor(() => expect(sent).toEqual({ version: 1, categories: { 1: 7, 2: 6 } }))
     expect(await screen.findByRole('button', { name: 'Wieder öffnen' })).toBeInTheDocument()
     expect(screen.getByText(/1 Kosten der Einheit angelegt/)).toBeInTheDocument()
+  })
+
+  it('fills in suggested categories, marks them and names what is missing', async () => {
+    let sent: unknown
+    const [first, second, ...stays] = invoice().positions
+    mockApi({
+      ...base,
+      [`GET ${URL}/300`]: {
+        body: invoice({
+          positions: [{ ...first, categoryId: null, suggestedCategoryId: 7 }, { ...second, suggestedCategoryId: 7 }, { ...second, line: 5, position: 5, description: 'Sonderposten' }, ...stays],
+        }),
+      },
+      [`POST ${URL}/300/confirm`]: (init?: RequestInit) => {
+        sent = JSON.parse(String(init?.body))
+        return { body: invoice({ state: 'CONFIRMED', version: 2 }) }
+      },
+    })
+    renderApp('/ferienvermietung/rechnungen/300')
+    const user = userEvent.setup()
+    const others = await screen.findByRole('table', { name: 'Weitere Positionen' })
+    const row = (name: RegExp) => within(others).getByRole('row', { name })
+    expect(row(/Hausbetreuung/)).toHaveTextContent('Vorschlag')
+    expect(row(/Hecke/)).toHaveTextContent('Vorschlag')
+    expect(row(/Sonderposten/)).not.toHaveTextContent('Vorschlag')
+    expect(screen.getByText(/Noch 1 Position ohne Kategorie/)).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: 'Bestätigen' })
+    expect(confirm).toBeDisabled()
+
+    // Choosing another category removes the mark.
+    for (const name of [/Hecke/, /Sonderposten/]) {
+      await user.click(within(row(name)).getByRole('combobox'))
+      await user.click(await screen.findByRole('option', { name: 'Grundsteuer' }))
+    }
+    expect(row(/Hecke/)).not.toHaveTextContent('Vorschlag')
+    expect(screen.queryByText(/ohne Kategorie/)).not.toBeInTheDocument()
+    await user.click(confirm)
+    await waitFor(() => expect(sent).toEqual({ version: 1, categories: { 1: 7, 2: 6, 5: 6 } }))
   })
 
   it('asks for the unit of a first invoice', async () => {
