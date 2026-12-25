@@ -69,9 +69,9 @@ function InvoiceDetails({ invoice }: { invoice: Invoice }) {
   const editable = units.filter((u) => !u.archived && u.myRole !== 'VIEWER')
   const open = invoice.state === 'OPEN'
   const others = invoice.positions.filter((p) => p.stayFrom === null)
-  // Starts from the stored categories; the key of this component carries the invoice's version.
-  const [categories, setCategories] = useState<Record<number, number | null>>(() => Object.fromEntries(others.map((p) => [p.line, p.categoryId])))
-  const missing = others.some((p) => categories[p.line] == null)
+  // Starts from the stored categories, else the suggestions; the key of this component carries the invoice's version.
+  const [categories, setCategories] = useState<Record<number, number | null>>(() => Object.fromEntries(others.map((p) => [p.line, p.categoryId ?? p.suggestedCategoryId])))
+  const missing = others.filter((p) => categories[p.line] == null).length
 
   const action = useMutation({
     mutationFn: ({ path, body }: { path: string; body: object; done: string }) =>
@@ -137,7 +137,8 @@ function InvoiceDetails({ invoice }: { invoice: Invoice }) {
             <>
               <Button
                 size="sm"
-                disabled={!invoice.unit || missing || action.isPending}
+                aria-describedby={missing > 0 ? 'invoice-missing' : undefined}
+                disabled={!invoice.unit || missing > 0 || action.isPending}
                 onClick={() => action.mutate({ path: 'confirm', body: { categories }, done: 'Rechnung bestätigt, Kosten angelegt.' })}
               >
                 Bestätigen
@@ -167,6 +168,12 @@ function InvoiceDetails({ invoice }: { invoice: Invoice }) {
           )}
         </div>
       </header>
+
+      {open && missing > 0 && (
+        <p id="invoice-missing" className="text-sm text-muted-foreground">
+          Noch {missing} {missing === 1 ? 'Position' : 'Positionen'} ohne Kategorie
+        </p>
+      )}
 
       {invoice.sumDiffers && (
         <p role="alert" className="flex items-center gap-2 text-sm text-red-700">
@@ -270,13 +277,16 @@ function InvoiceDetails({ invoice }: { invoice: Invoice }) {
                   </TableCell>
                   <TableCell>
                     {open ? (
-                      <CategorySelect
-                        id={`category-${p.line}`}
-                        value={categories[p.line] ?? null}
-                        onChange={(value) => setCategories((c) => ({ ...c, [p.line]: value }))}
-                        kinds={['EXPENSE']}
-                        noneLabel="Kategorie wählen"
-                      />
+                      <div className="flex flex-col items-start gap-1">
+                        <CategorySelect
+                          id={`category-${p.line}`}
+                          value={categories[p.line] ?? null}
+                          onChange={(value) => setCategories((c) => ({ ...c, [p.line]: value }))}
+                          kinds={['EXPENSE']}
+                          noneLabel="Kategorie wählen"
+                        />
+                        {p.suggestedCategoryId !== null && categories[p.line] === p.suggestedCategoryId && <Badge variant="outline">Vorschlag</Badge>}
+                      </div>
                     ) : (
                       (p.categoryId && categoryNames.get(p.categoryId)) || '–'
                     )}

@@ -39,6 +39,8 @@ export interface InvoicePosition {
   stayFrom: string | null
   stayTo: string | null
   categoryId: number | null
+  /** Only for positions of an open invoice without category. */
+  suggestedCategoryId: number | null
 }
 
 export interface InvoiceStay {

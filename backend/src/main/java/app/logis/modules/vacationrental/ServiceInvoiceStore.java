@@ -135,19 +135,23 @@ class ServiceInvoiceStore {
                 + "WHERE id = ? AND version = ?", state.name(), id, version) == 1;
     }
 
-    /** The last confirmed invoice of the provider. */
-    Optional<Long> lastConfirmed(Long providerId) {
-        return jdbc.queryForList("SELECT id FROM vacationrental.service_invoices WHERE provider_id = ? "
-                + "AND state = 'CONFIRMED' ORDER BY invoice_date DESC, id DESC LIMIT 1", Long.class, providerId)
-                .stream().findFirst();
-    }
-
     // --- Positions -----------------------------------------------------------------------------
 
     List<Position> positions(Long invoiceId) {
         return jdbc.query("SELECT id, line, position, quantity, description, net, stay_from, stay_to, category_id "
                 + "FROM vacationrental.service_invoice_positions WHERE invoice_id = ? ORDER BY line", POSITION,
                 invoiceId);
+    }
+
+    /** Positions with category in the provider's confirmed invoices on the units, newest invoice first. */
+    List<InvoiceCategorySuggester.Known> knownCategories(Long providerId, Collection<Long> unitIds) {
+        return jdbc.query("SELECT p.description, p.category_id FROM vacationrental.service_invoice_positions p "
+                        + "JOIN vacationrental.service_invoices i ON i.id = p.invoice_id "
+                        + "WHERE i.provider_id = ? AND i.unit_id = ANY(?) AND i.state = 'CONFIRMED' "
+                        + "AND p.stay_from IS NULL AND p.category_id IS NOT NULL "
+                        + "ORDER BY i.invoice_date DESC, i.id DESC, p.line",
+                (rs, n) -> new InvoiceCategorySuggester.Known(rs.getString(1), rs.getLong(2)), providerId,
+                unitIds.toArray(Long[]::new));
     }
 
     void setCategory(Long invoiceId, int line, Long categoryId) {
