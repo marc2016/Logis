@@ -36,4 +36,9 @@ public interface ShareableType {
     default Set<ShareRole> allowedRoles() {
         return EnumSet.allOf(ShareRole.class);
     }
+
+    /** German message for a role that is not among {@link #allowedRoles()}. */
+    default String roleNotAllowed() {
+        return "Diese Rolle ist hier nicht möglich.";
+    }
 }

@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Booking mails of rental agencies: recognise them (rules, then optional AI) and apply the effect on bookings. */
 @Component
@@ -31,9 +32,14 @@ class BookingMailHandler implements MailHandler {
     private final ServiceInvoiceImport invoiceImport;
     private final RentalAccess access;
     private final BookingRepository bookings;
+    private final StatementRepository statements;
+    private final ServiceInvoiceService invoices;
 
     BookingMailHandler(MailRecognizer recognizer, ImportEngine engine, StatementMailImport statementImport,
-            ServiceInvoiceImport invoiceImport, RentalAccess access, BookingRepository bookings) {
+            ServiceInvoiceImport invoiceImport, RentalAccess access, BookingRepository bookings,
+            StatementRepository statements, ServiceInvoiceService invoices) {
+        this.statements = statements;
+        this.invoices = invoices;
         this.recognizer = recognizer;
         this.engine = engine;
         this.statementImport = statementImport;
@@ -80,6 +86,22 @@ class BookingMailHandler implements MailHandler {
                 parsed.agency(), parsed.bookingRef(), parsed.propertyName(),
                 outcome.bookingId() == null ? null : Booking.DOCUMENT_TYPE, outcome.bookingId(), parsed,
                 recognition.source().name()));
+    }
+
+    /** Bookings and statements on units the user can see, and invoices they may edit. */
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> openable(Long userId, String linkType, Set<Long> linkIds) {
+        var units = access.visibleUnits(userId).keySet();
+        return switch (linkType) {
+            case Booking.DOCUMENT_TYPE -> bookings.findAllById(linkIds).stream()
+                    .filter(b -> units.contains(b.getUnitId())).map(Booking::getId).collect(Collectors.toSet());
+            case Statement.SOURCE_TYPE -> statements.findAllById(linkIds).stream()
+                    .filter(s -> units.contains(s.getUnitId())).map(Statement::getId).collect(Collectors.toSet());
+            case ServiceInvoiceService.DOCUMENT_TYPE -> linkIds.stream()
+                    .filter(id -> invoices.canAccess(id, userId)).collect(Collectors.toSet());
+            default -> Set.of();
+        };
     }
 
     /** Same labels as {@code mailResultLabel} in the frontend's {@code modules/vacationrental/api.ts}. */

@@ -7,4 +7,6 @@ import java.util.List;
 interface MailboxRepository extends JpaRepository<Mailbox, Long> {
 
     List<Mailbox> findByEnabledTrue();
+
+    List<Mailbox> findByOwnerUserIdOrderById(Long ownerUserId);
 }

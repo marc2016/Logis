@@ -4,18 +4,18 @@ import userEvent from '@testing-library/user-event'
 import { authenticated, mockApi, renderApp, vacationRentalActive } from '@/test/renderApp'
 import { categories } from '@/core/ledger/fixtures'
 import { booking, statement, waldeck } from '@/modules/vacationrental/fixtures'
-import type { FetchStatus, InboxItem, MailboxSettings } from './api'
+import type { FetchStatus, InboxItem, Mailbox, MailboxSettings } from './api'
 
 const base = {
   'GET /api/auth/me': authenticated(),
   'GET /api/modules': vacationRentalActive,
   'GET /api/categories': { body: categories },
   'GET /api/vacationrental/units': { body: [waldeck] },
-  'GET /api/mail/mailbox/fetch-status': { status: 204 },
+  'GET /api/mail/mailboxes/fetch-status': { body: [] },
+  'GET /api/vacationrental/mail/assignable-units': { body: [70] },
 }
 
-const mailbox: MailboxSettings = {
-  configured: true,
+const settings: MailboxSettings = {
   host: 'imap.example.org',
   port: 993,
   username: 'anna',
@@ -23,17 +23,30 @@ const mailbox: MailboxSettings = {
   folders: ['Buchungen'],
   useTls: true,
   cutoffDate: '2026-11-01',
-  enabled: true,
-  lastPollAt: '2026-11-07T10:00:00Z',
-  lastError: null,
-  aiEnabled: false,
   adminExportAllowed: false,
   lastExport: null,
 }
 
+const mailbox: Mailbox = {
+  id: 5,
+  name: 'Vermittler',
+  role: 'OWNER',
+  ownerName: 'Anna Admin',
+  shared: false,
+  enabled: true,
+  lastPollAt: '2026-11-07T10:00:00Z',
+  lastError: null,
+  settings,
+}
+
+const mailboxes = (...list: Mailbox[]) => ({ body: { aiEnabled: false, mailboxes: list } })
+
 function inboxItem(overrides: Partial<InboxItem> = {}): InboxItem {
   return {
     id: 31,
+    mailboxId: 5,
+    mailboxName: 'Vermittler',
+    canEdit: true,
     receivedAt: '2026-11-07T08:00:00Z',
     sender: 'buchung@fewoundmeer.de',
     subject: 'Neue Buchung für Haus Waldeck - Talstadt',
@@ -61,21 +74,22 @@ describe('Inbox', () => {
     let sent: Record<string, unknown> | undefined
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [] },
-      'PUT /api/mail/mailbox': (init) => {
+      'PUT /api/mail/mailboxes/5': (init) => {
         sent = JSON.parse(String(init?.body))
         return { body: mailbox }
       },
     })
     renderApp('/posteingang')
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Einstellungen' }))
     const password = await screen.findByLabelText('Passwort')
     expect(password).toHaveValue('')
     expect(password).toHaveAttribute('placeholder', expect.stringContaining('gespeichert'))
-    expect(screen.getByText(/KI ist ausgeschaltet/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Speichern' }))
-    await waitFor(() => expect(sent).toMatchObject({ host: 'imap.example.org', folders: ['Buchungen'], password: '', cutoffDate: '2026-11-01' }))
+    expect(await screen.findByText(/KI ist ausgeschaltet/)).toBeInTheDocument()
+    await waitFor(() => expect(sent).toMatchObject({ name: 'Vermittler', host: 'imap.example.org', folders: ['Buchungen'], password: '', cutoffDate: '2026-11-01' }))
   })
 
   it('loads the folders and saves the ticked ones', async () => {
@@ -83,9 +97,9 @@ describe('Inbox', () => {
     let sent: Record<string, unknown> | undefined
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: { ...mailbox, folders: ['Buchungen', 'Alt'] } },
+      'GET /api/mail/mailboxes': mailboxes({ ...mailbox, settings: { ...settings, folders: ['Buchungen', 'Alt'] } }),
       'GET /api/mail/inbox': { body: [] },
-      'POST /api/mail/mailbox/folders': (init) => {
+      'POST /api/mail/mailboxes/5/folders': (init) => {
         asked = JSON.parse(String(init?.body))
         return {
           body: [
@@ -96,13 +110,14 @@ describe('Inbox', () => {
           ],
         }
       },
-      'PUT /api/mail/mailbox': (init) => {
+      'PUT /api/mail/mailboxes/5': (init) => {
         sent = JSON.parse(String(init?.body))
         return { body: mailbox }
       },
     })
     renderApp('/posteingang')
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Einstellungen' }))
     const group = await screen.findByRole('group', { name: 'Ordner' })
     expect(within(group).getAllByRole('checkbox')).toHaveLength(2)
     expect(within(group).queryByText('nicht mehr vorhanden')).not.toBeInTheDocument()
@@ -130,12 +145,13 @@ describe('Inbox', () => {
   it('keeps the chosen folders when the list cannot be loaded', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [] },
-      'POST /api/mail/mailbox/folders': { status: 400, body: { detail: 'Bitte das Passwort angeben.' } },
+      'POST /api/mail/mailboxes/5/folders': { status: 400, body: { detail: 'Bitte das Passwort angeben.' } },
     })
     renderApp('/posteingang')
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Einstellungen' }))
     await user.click(await screen.findByRole('button', { name: 'Ordner laden' }))
     expect(await screen.findByText('Bitte das Passwort angeben.')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Buchungen' })).toBeChecked()
@@ -144,29 +160,32 @@ describe('Inbox', () => {
   it('starts a new mailbox with the inbox', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: { ...mailbox, configured: false, hasPassword: false, folders: null } },
+      'GET /api/mail/mailboxes': mailboxes(),
       'GET /api/mail/inbox': { body: [] },
     })
     renderApp('/posteingang')
+    expect(await screen.findByText('Noch kein Postfach eingerichtet.')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Postfach hinzufügen' }))
     expect(await screen.findByRole('checkbox', { name: 'INBOX' })).toBeChecked()
   })
 
   it('switches the consent to the admin export and shows the last export', async () => {
-    let current: MailboxSettings = mailbox
+    let current: Mailbox = mailbox
     const sent: unknown[] = []
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': () => ({ body: current }),
+      'GET /api/mail/mailboxes': () => mailboxes(current),
       'GET /api/mail/inbox': { body: [] },
-      'PUT /api/mail/mailbox/export-consent': (init) => {
+      'PUT /api/mail/mailboxes/5/export-consent': (init) => {
         const body = JSON.parse(String(init?.body))
         sent.push(body)
-        current = { ...current, adminExportAllowed: body.allowed }
+        current = { ...current, settings: { ...settings, adminExportAllowed: body.allowed } }
         return { body: current }
       },
     })
     renderApp('/posteingang')
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Einstellungen' }))
     const consent = await screen.findByRole('checkbox', { name: 'Admins dürfen meine Mails pseudonymisiert exportieren' })
     expect(consent).not.toBeChecked()
     expect(screen.queryByText(/Zuletzt exportiert/)).not.toBeInTheDocument()
@@ -179,19 +198,21 @@ describe('Inbox', () => {
   it('shows the last admin export', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': {
-        body: { ...mailbox, adminExportAllowed: true, lastExport: { at: '2026-11-19T09:30:00Z', mailCount: 42, adminName: 'Anna Admin' } },
-      },
+      'GET /api/mail/mailboxes': mailboxes({
+        ...mailbox,
+        settings: { ...settings, adminExportAllowed: true, lastExport: { at: '2026-11-19T09:30:00Z', mailCount: 42, adminName: 'Anna Admin' } },
+      }),
       'GET /api/mail/inbox': { body: [] },
     })
     renderApp('/posteingang')
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Einstellungen' }))
     expect(await screen.findByText(/Zuletzt exportiert am .* · 42 Mails · von Anna Admin/)).toBeInTheDocument()
   })
 
   it('shows the AI notice when AI is active', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: { ...mailbox, aiEnabled: true } },
+      'GET /api/mail/mailboxes': { body: { aiEnabled: true, mailboxes: [mailbox] } },
       'GET /api/mail/inbox': { body: [] },
     })
     renderApp('/posteingang')
@@ -202,7 +223,7 @@ describe('Inbox', () => {
     let assigned: unknown
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [inboxItem()] },
       'GET /api/mail/inbox/31/text': { body: { id: 31, subject: 'x', text: 'Buchungsnummer 250903' } },
       'POST /api/vacationrental/mail/31/assign': (init) => {
@@ -224,7 +245,7 @@ describe('Inbox', () => {
   it('opens the booking a mail created on its own page', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [inboxItem({ result: 'BOOKING_CREATED', resultDetail: null, linkType: 'vacationrental.booking', linkId: 500 })] },
       'GET /api/mail/inbox/31/text': { body: { id: 31, subject: 'x', text: 'Buchungsnummer 250903' } },
       'GET /api/vacationrental/bookings/500': { body: booking() },
@@ -243,7 +264,7 @@ describe('Inbox', () => {
     let retried = false
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [inboxItem({ result: 'NOT_RECOGNISED', subject: 'Umbuchung 250905', handler: null, kind: null, retryable: true })] },
       'GET /api/mail/inbox/31/text': { body: { id: 31, subject: 'x', text: '...' } },
       'POST /api/mail/inbox/31/retry': () => {
@@ -267,7 +288,7 @@ describe('Inbox', () => {
     })
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [inboxItem({ result: 'NOT_RECOGNISED', subject: 'WG: Umbuchung 250905', handler: null, kind: null })] },
       'GET /api/mail/inbox/31/text': { body: { id: 31, subject: 'x', text: '...' } },
       'GET /api/mail/inbox/31/original': {
@@ -287,7 +308,7 @@ describe('Inbox', () => {
   })
 
   it('shows module labels and "Posteingang" in the sidebar', async () => {
-    mockApi({ ...base, 'GET /api/mail/mailbox': { body: mailbox }, 'GET /api/mail/inbox': { body: [inboxItem()] } })
+    mockApi({ ...base, 'GET /api/mail/mailboxes': mailboxes(mailbox), 'GET /api/mail/inbox': { body: [inboxItem()] } })
     renderApp('/posteingang')
     const row = await screen.findByRole('row', { name: /Neue Buchung/ })
     expect(within(row).getByText('Einheit zuordnen')).toBeInTheDocument()
@@ -306,7 +327,7 @@ describe('Inbox', () => {
       const retried: number[] = []
       mockApi({
         ...base,
-        'GET /api/mail/mailbox': { body: mailbox },
+        'GET /api/mail/mailboxes': mailboxes(mailbox),
         'GET /api/mail/inbox': () => ({ body: items }),
         'POST /api/mail/inbox/31/retry': () => {
           retried.push(31)
@@ -341,7 +362,7 @@ describe('Inbox', () => {
       const assigned: number[] = []
       mockApi({
         ...base,
-        'GET /api/mail/mailbox': { body: mailbox },
+        'GET /api/mail/mailboxes': mailboxes(mailbox),
         'GET /api/mail/inbox': {
           body: [
             inboxItem({ id: 31, subject: 'Neue Buchung 1' }),
@@ -378,6 +399,7 @@ describe('Fetching older mails', () => {
   }
 
   const running: FetchStatus = {
+    mailboxId: 5,
     kind: 'OLDER',
     from: '2023-01-01',
     total: 400,
@@ -394,15 +416,16 @@ describe('Fetching older mails', () => {
     let sent: unknown
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [] },
-      'POST /api/mail/mailbox/fetch-older': (init) => {
+      'POST /api/mail/mailboxes/5/fetch-older': (init) => {
         sent = JSON.parse(String(init?.body))
         return { status: 202, body: { ...running, from: '2021-11-18', total: null, checked: 0, created: 0 } }
       },
     })
     renderApp('/posteingang')
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Ältere Mails' }))
     const fetchOlder = await screen.findByRole('button', { name: 'Ältere Mails abrufen' })
     expect(fetchOlder).toBeDisabled()
     expect(screen.getByText(/Bereits abgerufene Mails werden übersprungen/)).toBeInTheDocument()
@@ -416,9 +439,10 @@ describe('Fetching older mails', () => {
 
   it('accepts a typed date and explains invalid ones', async () => {
     today()
-    mockApi({ ...base, 'GET /api/mail/mailbox': { body: mailbox }, 'GET /api/mail/inbox': { body: [] } })
+    mockApi({ ...base, 'GET /api/mail/mailboxes': mailboxes(mailbox), 'GET /api/mail/inbox': { body: [] } })
     renderApp('/posteingang')
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Ältere Mails' }))
     const field = await screen.findByLabelText('Ältere Mails ab')
     const fetchOlder = screen.getByRole('button', { name: 'Ältere Mails abrufen' })
 
@@ -440,9 +464,10 @@ describe('Fetching older mails', () => {
 
   it('picks month and year in the calendar directly', async () => {
     today()
-    mockApi({ ...base, 'GET /api/mail/mailbox': { body: mailbox }, 'GET /api/mail/inbox': { body: [] } })
+    mockApi({ ...base, 'GET /api/mail/mailboxes': mailboxes(mailbox), 'GET /api/mail/inbox': { body: [] } })
     renderApp('/posteingang')
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Ältere Mails' }))
     await user.click(await screen.findByRole('button', { name: 'Kalender öffnen: Ältere Mails ab' }))
     const dialog = await screen.findByRole('dialog')
     const [month, year] = await within(dialog).findAllByRole('combobox')
@@ -458,9 +483,9 @@ describe('Fetching older mails', () => {
     let status: FetchStatus = running
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [] },
-      'GET /api/mail/mailbox/fetch-status': () => ({ body: status }),
+      'GET /api/mail/mailboxes/fetch-status': () => ({ body: [status] }),
     })
     renderApp('/posteingang')
     expect(await screen.findByText('Mails ab 01.01.2023: 120 von 400 geprüft, 35 neu')).toBeInTheDocument()
@@ -475,9 +500,9 @@ describe('Fetching older mails', () => {
   it('reports a fetch that is already running', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': { body: [] },
-      'POST /api/mail/mailbox/poll': { status: 409, body: { detail: 'Es läuft bereits ein Abruf.' } },
+      'POST /api/mail/mailboxes/5/poll': { status: 409, body: { detail: 'Es läuft bereits ein Abruf.' } },
     })
     renderApp('/posteingang')
     const user = userEvent.setup()
@@ -497,7 +522,7 @@ describe('Sorting and filtering the inbox', () => {
     screen.getAllByRole('row', { name: /^Mail / }).map((r) => r.getAttribute('aria-label')?.replace('Mail ', ''))
 
   function setUp() {
-    mockApi({ ...base, 'GET /api/mail/mailbox': { body: mailbox }, 'GET /api/mail/inbox': { body: items } })
+    mockApi({ ...base, 'GET /api/mail/mailboxes': mailboxes(mailbox), 'GET /api/mail/inbox': { body: items } })
   }
 
   it('shows the newest mails first and sorts by any column', async () => {
@@ -558,7 +583,7 @@ describe('Owner block mails', () => {
   it('shows the owner use created from an owner block notice', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': {
         body: [inboxItem({ subject: 'Eigentümerblockung 275001, Haus Waldeck - Talstadt', kind: 'OWNER_BLOCK', result: 'OWNER_USE_CREATED', linkType: 'vacationrental.booking', linkId: 504, retryable: false })],
       },
@@ -574,7 +599,7 @@ describe('Ticket receipts', () => {
   it('shows an agency ticket receipt as ignored', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': {
         body: [inboxItem({ subject: '[#ABC-123-45678]: Eigentümerblockung', kind: 'TICKET_RECEIPT', result: 'IGNORED', source: 'Fewo & Meer', reference: 'ABC-123-45678' })],
       },
@@ -590,7 +615,7 @@ describe('Extension notices', () => {
   it('shows an extension notice that proposed a change', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': {
         body: [inboxItem({ subject: '[#XYZ-111-22222]: Information über eine Verlängerungsbuchung', kind: 'EXTENSION', result: 'CHANGE_PROPOSED', source: 'Fewo & Meer', linkType: 'vacationrental.booking', linkId: 505 })],
       },
@@ -604,7 +629,7 @@ describe('Extension notices', () => {
   it('shows a statement mail and opens the statement it created', async () => {
     mockApi({
       ...base,
-      'GET /api/mail/mailbox': { body: mailbox },
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
       'GET /api/mail/inbox': {
         body: [
           inboxItem({
@@ -631,5 +656,149 @@ describe('Extension notices', () => {
     await user.click(row)
     await user.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Zur Abrechnung' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/ferienvermietung/abrechnungen/900'))
+  })
+})
+
+describe('Several and shared mailboxes', () => {
+  const shared: Mailbox = { ...mailbox, id: 6, name: 'Büro', role: 'VIEWER', ownerName: 'Erika Musterfrau', shared: true, settings: null }
+
+  it('adds a further mailbox', async () => {
+    let sent: Record<string, unknown> | undefined
+    mockApi({
+      ...base,
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
+      'GET /api/mail/inbox': { body: [] },
+      'POST /api/mail/mailboxes': (init) => {
+        sent = JSON.parse(String(init?.body))
+        return { status: 201, body: { ...mailbox, id: 7 } }
+      },
+    })
+    renderApp('/posteingang')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Postfach hinzufügen' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Postfach hinzufügen' })
+    await user.type(within(dialog).getByLabelText('Name'), 'Rechnungen')
+    await user.type(within(dialog).getByLabelText('IMAP-Server'), 'imap.example.org')
+    await user.type(within(dialog).getByLabelText('Benutzername'), 'rechnungen')
+    await user.type(within(dialog).getByLabelText('Passwort'), 'geheim')
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(sent).toMatchObject({ name: 'Rechnungen', username: 'rechnungen', folders: ['INBOX'] }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('removes a mailbox after confirming', async () => {
+    let list = [mailbox]
+    mockApi({
+      ...base,
+      'GET /api/mail/mailboxes': () => mailboxes(...list),
+      'GET /api/mail/inbox': { body: [inboxItem({ mailboxId: null, mailboxName: null })] },
+      'DELETE /api/mail/mailboxes/5': () => {
+        list = []
+        return { status: 204 }
+      },
+    })
+    renderApp('/posteingang')
+    const user = userEvent.setup()
+    expect(await screen.findByRole('cell', { name: 'Entferntes Postfach' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Einstellungen' }))
+    await user.click(await screen.findByRole('button', { name: 'Postfach entfernen' }))
+    await user.click(screen.getByRole('button', { name: 'Ja' }))
+    expect(await screen.findByText('Noch kein Postfach eingerichtet.')).toBeInTheDocument()
+  })
+
+  it('offers no actions in a mailbox shared for reading', async () => {
+    mockApi({
+      ...base,
+      'GET /api/mail/mailboxes': mailboxes(shared),
+      'GET /api/mail/inbox': { body: [inboxItem({ mailboxId: 6, mailboxName: 'Büro', canEdit: false })] },
+      'GET /api/mail/inbox/31/text': { body: { id: 31, subject: 'x', text: 'Hallo' } },
+    })
+    renderApp('/posteingang')
+    const user = userEvent.setup()
+    const row = await screen.findByRole('listitem', { name: 'Postfach Büro' })
+    expect(row).toHaveTextContent('Von Erika Musterfrau')
+    expect(within(row).getByText('Lesen')).toBeInTheDocument()
+    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Freigaben'])
+    expect(screen.queryByRole('checkbox', { name: 'Alle auf dieser Seite auswählen' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('row', { name: /Neue Buchung/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Original öffnen' })).toBeInTheDocument()
+    for (const name of ['Erneut verarbeiten', 'Ignorieren', 'Löschen', 'Zuordnen']) {
+      expect(within(dialog).queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('lets an editor fetch and work, and says that deleting is for everyone', async () => {
+    mockApi({
+      ...base,
+      'GET /api/mail/mailboxes': mailboxes({ ...shared, role: 'EDITOR' }),
+      'GET /api/mail/inbox': { body: [inboxItem({ mailboxId: 6, mailboxName: 'Büro' })] },
+      'GET /api/mail/inbox/31/text': { body: { id: 31, subject: 'x', text: 'Hallo' } },
+    })
+    renderApp('/posteingang')
+    const user = userEvent.setup()
+    const row = await screen.findByRole('listitem', { name: 'Postfach Büro' })
+    expect(within(row).getByRole('button', { name: 'Jetzt abrufen' })).toBeEnabled()
+    expect(within(row).queryByRole('button', { name: 'Einstellungen' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('row', { name: /Neue Buchung/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }))
+    expect(within(dialog).getByText(/für alle löschen, die dieses Postfach sehen/)).toBeInTheDocument()
+  })
+
+  it('shares a mailbox for reading or editing only', async () => {
+    let invited: unknown
+    const shares = [{ userId: 1, username: 'admin', displayName: 'Anna Admin', role: 'OWNER' }]
+    mockApi({
+      ...base,
+      'GET /api/mail/mailboxes': mailboxes(mailbox),
+      'GET /api/mail/inbox': { body: [] },
+      'GET /api/shares/mailbox/5': { body: { myRole: 'OWNER', canManage: true, shares } },
+      'GET /api/users/search': { body: [{ id: 2, username: 'bert', displayName: 'Bert Benutzer' }] },
+      'POST /api/shares/mailbox/5': (init) => {
+        invited = JSON.parse(String(init?.body))
+        return { body: { myRole: 'OWNER', canManage: true, shares } }
+      },
+    })
+    renderApp('/posteingang')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Freigaben' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Freigaben: Vermittler' })
+    expect(within(dialog).getByText(/sieht alle Mails dieses Postfachs samt Gastdaten/)).toBeInTheDocument()
+    // The owner's role is fixed.
+    expect(await within(dialog).findByText('Vollzugriff')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('combobox', { name: 'Rolle von Anna Admin' })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Rolle für Einladung' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Lesen', 'Bearbeiten'])
+    await user.click(screen.getByRole('option', { name: 'Bearbeiten' }))
+    await user.click(within(dialog).getByRole('combobox', { name: 'Benutzer einladen' }))
+    await user.type(await screen.findByPlaceholderText('Name oder Benutzername'), 'be')
+    await user.click(await screen.findByRole('option', { name: /Bert Benutzer/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Einladen' }))
+    await waitFor(() => expect(invited).toEqual({ userId: 2, role: 'EDITOR' }))
+  })
+
+  it('filters by mailbox and skips read-only mails in bulk actions', async () => {
+    const ignored: string[] = []
+    mockApi({
+      ...base,
+      'GET /api/mail/mailboxes': mailboxes(mailbox, shared),
+      'GET /api/mail/inbox': {
+        body: [inboxItem({ id: 1, subject: 'Eigene' }), inboxItem({ id: 2, subject: 'Fremde', mailboxId: 6, mailboxName: 'Büro', canEdit: false })],
+      },
+      'POST /api/mail/inbox/1/ignore': () => (ignored.push('1'), { body: {} }),
+    })
+    const { router } = renderApp('/posteingang')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('checkbox', { name: 'Alle auf dieser Seite auswählen' }))
+    await user.click(within(screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })).getByRole('button', { name: 'Ignorieren' }))
+    expect(await screen.findByText('1 ignoriert, 1 nicht: Dafür fehlt die Berechtigung auf dem Postfach')).toBeInTheDocument()
+    expect(ignored).toEqual(['1'])
+
+    await user.click(screen.getByRole('combobox', { name: 'Postfach' }))
+    await user.click(await screen.findByRole('option', { name: 'Büro' }))
+    expect(router.state.location.search).toBe('?postfach=6')
+    expect(screen.getByRole('row', { name: 'Mail Fremde' })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: 'Mail Eigene' })).not.toBeInTheDocument()
   })
 })

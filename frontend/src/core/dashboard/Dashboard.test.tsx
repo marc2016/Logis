@@ -24,7 +24,7 @@ function inboxItem(id: number, result: string) {
   return {
     id, receivedAt: '2026-11-07T08:00:00Z', sender: 'agentur@example.org', subject: `Mail ${id}`, handler: null, kind: null,
     source: null, reference: null, subjectName: null, parsedBy: null, result, resultDetail: null, linkType: null, linkId: null,
-    retryable: true,
+    retryable: true, mailboxId: 5, mailboxName: 'Vermittler', canEdit: true,
   }
 }
 
@@ -42,7 +42,7 @@ function api({ tiles = null as Tile[] | null, rental = true, inbox = [] as unkno
       return { body: { tiles: stored } }
     },
     'GET /api/mail/inbox': { body: inbox },
-    'GET /api/mail/mailbox/fetch-status': { status: 204 },
+    'GET /api/mail/mailboxes/fetch-status': { body: [] },
     'GET /api/accounts': { body: [account({ id: 3, name: 'Girokonto', balance: '1200.50' }), account({ id: 4, name: 'Rücklage', balance: '300.00' })] },
     'GET /api/transactions': { body: page([transaction({ id: 1, counterparty: 'Stadtwerke', amount: '-80.00' })]) },
     'GET /api/vacationrental/units': { body: units },
@@ -66,7 +66,7 @@ function arrearsApi(tenancies: unknown[], active = true) {
     'GET /api/modules': active ? longTermRentalActive : { body: [] },
     'GET /api/dashboard': { body: { tiles: [{ id: 'r', type: 'longtermrental.arrears', settings: {} }] } },
     'GET /api/mail/inbox': { body: [] },
-    'GET /api/mail/mailbox/fetch-status': { status: 204 },
+    'GET /api/mail/mailboxes/fetch-status': { body: [] },
     'GET /api/longtermrental/tenancies': { body: tenancies },
   })
 }

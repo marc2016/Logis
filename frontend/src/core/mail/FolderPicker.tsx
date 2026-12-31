@@ -8,6 +8,8 @@ import { errorMessage } from '@/lib/errors'
 import type { MailFolder } from './api'
 
 interface Props {
+  /** Null for a mailbox that is not saved yet. */
+  mailboxId: number | null
   /** Connection data as entered in the form; the server fills in the stored password if it is empty. */
   connection: { host: string; port: number; username: string; password: string; useTls: boolean }
   chosen: string[]
@@ -15,11 +17,11 @@ interface Props {
 }
 
 /** The folders Logis fetches, each with its own checkbox; „Ordner laden“ shows all folders of the account. */
-export function FolderPicker({ connection, chosen, onChange }: Props) {
+export function FolderPicker({ mailboxId, connection, chosen, onChange }: Props) {
   // Folders offered so far: they stay in the list when unticked, so a click can be undone.
   const [offered, setOffered] = useState(chosen)
   const load = useMutation({
-    mutationFn: () => api<MailFolder[]>('/api/mail/mailbox/folders', { method: 'POST', json: connection }),
+    mutationFn: () => api<MailFolder[]>(mailboxId == null ? '/api/mail/mailbox-folders' : `/api/mail/mailboxes/${mailboxId}/folders`, { method: 'POST', json: connection }),
   })
   const loaded = load.data
   const own = [...new Set([...offered, ...chosen])].filter((name) => !loaded?.some((f) => f.name === name))

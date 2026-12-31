@@ -6,15 +6,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { BulkMailRun, MailInboxItem } from '@/app/types'
 import { api } from '@/lib/api'
 import { SkipError } from '@/lib/bulk'
-import { unitLabel, useRentalUnits } from './api'
+import { unitLabel } from './api'
+import { useAssignableUnits } from './useAssignableUnits'
 
 /** „Einheit zuordnen“ for several booking mails that wait for a unit. */
 export function BulkMailActions({ items, busy, run }: { items: MailInboxItem[]; busy: boolean; run: BulkMailRun }) {
-  const { data: units = [] } = useRentalUnits()
-  const editable = units.filter((u) => !u.archived && u.myRole !== 'VIEWER')
   const [open, setOpen] = useState(false)
   const [unitId, setUnitId] = useState('')
-  const waiting = items.filter((m) => m.result === 'UNASSIGNED_UNIT' && m.subjectName)
+  const waiting = items.filter((m) => m.canEdit && m.result === 'UNASSIGNED_UNIT' && m.subjectName)
+  const assignable = useAssignableUnits(open ? waiting : [])
   if (waiting.length === 0) return null
 
   return (
@@ -38,7 +38,7 @@ export function BulkMailActions({ items, busy, run }: { items: MailInboxItem[]; 
                   <SelectValue placeholder="Einheit wählen" />
                 </SelectTrigger>
                 <SelectContent>
-                  {editable.map((u) => (
+                  {assignable.map((u) => (
                     <SelectItem key={u.id} value={String(u.id)}>
                       {unitLabel(u)}
                     </SelectItem>
@@ -56,6 +56,7 @@ export function BulkMailActions({ items, busy, run }: { items: MailInboxItem[]; 
                 onClick={() => {
                   setOpen(false)
                   run(items, (m) => {
+                    if (!m.canEdit) throw new SkipError('Dafür fehlt die Berechtigung auf dem Postfach')
                     if (m.result !== 'UNASSIGNED_UNIT' || !m.subjectName) throw new SkipError('Die Mail wartet nicht auf eine Einheit')
                     // The server also processes other waiting mails of the same agency and name again, so the
                     // calls run one after the other: parallel calls would race to create the same assignment.

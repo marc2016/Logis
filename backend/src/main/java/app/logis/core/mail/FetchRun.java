@@ -11,6 +11,7 @@ final class FetchRun {
 
     enum State { RUNNING, DONE, FAILED }
 
+    private final Long mailboxId;
     private final Long ownerUserId;
     private final Kind kind;
     private final LocalDate from;
@@ -26,7 +27,8 @@ final class FetchRun {
     /** Mails of this run that need attention, as "sender: subject"; for the notification at its end. */
     private final java.util.List<String> attention = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    FetchRun(Long ownerUserId, Kind kind, LocalDate from, Instant startedAt) {
+    FetchRun(Long mailboxId, Long ownerUserId, Kind kind, LocalDate from, Instant startedAt) {
+        this.mailboxId = mailboxId;
         this.ownerUserId = ownerUserId;
         this.kind = kind;
         this.from = from;
@@ -69,6 +71,10 @@ final class FetchRun {
 
     boolean running() {
         return state == State.RUNNING;
+    }
+
+    Long mailboxId() {
+        return mailboxId;
     }
 
     Long ownerUserId() {

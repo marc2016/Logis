@@ -1,6 +1,9 @@
 package app.logis.core.mail;
 
 import app.logis.core.auth.LogisPrincipal;
+import app.logis.core.sharing.ShareRole;
+import app.logis.core.users.User;
+import app.logis.core.users.UserRepository;
 import app.logis.core.web.ApiException;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
@@ -31,22 +34,36 @@ class MailController {
     private final MailService mails;
     private final TaskExecutor executor;
     private final MailExportLog exportLog;
+    private final UserRepository users;
 
     MailController(MailboxService mailboxes, MailService mails,
-            @Qualifier("applicationTaskExecutor") TaskExecutor executor, MailExportLog exportLog) {
+            @Qualifier("applicationTaskExecutor") TaskExecutor executor, MailExportLog exportLog,
+            UserRepository users) {
+        this.users = users;
         this.exportLog = exportLog;
         this.mailboxes = mailboxes;
         this.mails = mails;
         this.executor = executor;
     }
 
-    /** Never contains the password, only whether one is stored. */
-    record MailboxView(boolean configured, String host, Integer port, String username, boolean hasPassword,
-            List<String> folders, Boolean useTls, LocalDate cutoffDate, Boolean enabled, Instant lastPollAt,
-            String lastError, boolean aiEnabled, boolean adminExportAllowed, LastExport lastExport) {
+    /** All mailboxes of the user and those shared with them. */
+    record MailboxesView(boolean aiEnabled, List<MailboxView> mailboxes) {
     }
 
-    /** The last admin export of the user's mails (design D7 of admin-mail-export). */
+    /**
+     * {@code shared}: someone besides the owner sees the mailbox. Never contains the password, only whether one is
+     * stored. {@code settings} is null for users the mailbox is
+     * shared with: the connection stays with the user who set it up.
+     */
+    record MailboxView(Long id, String name, ShareRole role, String ownerName, boolean shared, boolean enabled,
+            Instant lastPollAt, String lastError, SettingsView settings) {
+    }
+
+    record SettingsView(String host, int port, String username, boolean hasPassword, List<String> folders,
+            boolean useTls, LocalDate cutoffDate, boolean adminExportAllowed, LastExport lastExport) {
+    }
+
+    /** The last admin export of the mailbox's mails (design D7 of admin-mail-export). */
     record LastExport(Instant at, int mailCount, String adminName) {
     }
 
@@ -56,90 +73,116 @@ class MailController {
     record FetchOlderRequest(@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from) {
     }
 
-    record InboxItem(Long id, Instant receivedAt, String sender, String subject, String handler, String kind,
-            String source, String reference, String subjectName, String parsedBy, String result, String resultDetail,
-            String linkType, Long linkId, boolean retryable, boolean needsAttention) {
-
+    /** {@code mailboxId} and {@code mailboxName} are null once the mailbox was removed. */
+    record InboxItem(Long id, Long mailboxId, String mailboxName, boolean canEdit, Instant receivedAt, String sender,
+            String subject, String handler, String kind, String source, String reference, String subjectName,
+            String parsedBy, String result, String resultDetail, String linkType, Long linkId, boolean retryable,
+            boolean needsAttention) {
     }
 
-    /** {@code needsAttention}: the mail leaves something to do; the quick filter „Offen“ shows exactly these. */
-    private InboxItem item(StoredMail m) {
-        return new InboxItem(m.getId(), m.getReceivedAt(), m.getSender(), m.getSubject(), m.getHandler(),
-                m.getKind(), m.getSource(), m.getReference(), m.getSubjectName(), m.getParsedBy(), m.getResult(),
-                m.getResultDetail(), m.getLinkType(), m.getLinkId(), m.retryable(), mails.needsAttention(m));
+    /**
+     * {@code needsAttention}: the mail leaves something to do; the quick filter „Offen“ shows exactly these. The link
+     * is only there for users who may open the record.
+     */
+    private InboxItem item(MailService.VisibleMail visible) {
+        var m = visible.mail();
+        return new InboxItem(m.getId(), m.getMailboxId(), visible.mailboxName(), visible.canEdit(), m.getReceivedAt(),
+                m.getSender(), m.getSubject(), m.getHandler(), m.getKind(), m.getSource(), m.getReference(),
+                m.getSubjectName(), m.getParsedBy(), m.getResult(), m.getResultDetail(),
+                visible.linkable() ? m.getLinkType() : null, visible.linkable() ? m.getLinkId() : null, m.retryable(),
+                mails.needsAttention(m));
     }
 
     record MailText(Long id, String subject, String text) {
     }
 
-    @GetMapping("/mailbox")
-    MailboxView mailbox(@AuthenticationPrincipal LogisPrincipal me) {
-        return mailboxes.get(me.userId()).map(this::view)
-                .orElse(new MailboxView(false, null, null, null, false, null, null, null, null, null, null,
-                        mails.aiEnabled(), false, null));
+    @GetMapping("/mailboxes")
+    MailboxesView mailboxes(@AuthenticationPrincipal LogisPrincipal me) {
+        return new MailboxesView(mails.aiEnabled(), mailboxes.list(me.userId()).stream()
+                .map(a -> view(a.mailbox(), a.role())).toList());
     }
 
-    @PutMapping("/mailbox")
-    MailboxView saveMailbox(@RequestBody MailboxService.MailboxInput body, @AuthenticationPrincipal LogisPrincipal me) {
-        return view(mailboxes.save(me.userId(), body));
+    @PostMapping("/mailboxes")
+    @ResponseStatus(HttpStatus.CREATED)
+    MailboxView createMailbox(@RequestBody MailboxService.MailboxInput body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        return view(mailboxes.create(me.userId(), body), ShareRole.OWNER);
+    }
+
+    @PutMapping("/mailboxes/{id}")
+    MailboxView saveMailbox(@PathVariable Long id, @RequestBody MailboxService.MailboxInput body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        return view(mailboxes.update(me.userId(), id, body), ShareRole.OWNER);
     }
 
     /** The folders of the entered account to choose from; a POST because it carries the password. */
-    @PostMapping("/mailbox/folders")
-    List<ImapClient.FolderInfo> folders(@RequestBody MailboxService.MailboxInput body,
+    @PostMapping("/mailbox-folders")
+    List<ImapClient.FolderInfo> foldersOfNewMailbox(@RequestBody MailboxService.MailboxInput body,
             @AuthenticationPrincipal LogisPrincipal me) {
-        return mailboxes.listFolders(me.userId(), body);
+        return mailboxes.listFolders(me.userId(), null, body);
     }
 
-    /** Consent to the admin export; only the owner can change it (design D1 of admin-mail-export). */
-    @PutMapping("/mailbox/export-consent")
-    MailboxView exportConsent(@RequestBody ExportConsentRequest body, @AuthenticationPrincipal LogisPrincipal me) {
-        return view(mailboxes.allowAdminExport(me.userId(), body.allowed()));
+    @PostMapping("/mailboxes/{id}/folders")
+    List<ImapClient.FolderInfo> folders(@PathVariable Long id, @RequestBody MailboxService.MailboxInput body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        return mailboxes.listFolders(me.userId(), id, body);
     }
 
-    @DeleteMapping("/mailbox")
-    ResponseEntity<Void> deleteMailbox(@AuthenticationPrincipal LogisPrincipal me) {
-        mailboxes.delete(me.userId());
+    /** Consent to the admin export; only the user who set the mailbox up can change it. */
+    @PutMapping("/mailboxes/{id}/export-consent")
+    MailboxView exportConsent(@PathVariable Long id, @RequestBody ExportConsentRequest body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        return view(mailboxes.allowAdminExport(me.userId(), id, body.allowed()), ShareRole.OWNER);
+    }
+
+    @DeleteMapping("/mailboxes/{id}")
+    ResponseEntity<Void> deleteMailbox(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
+        mailboxes.delete(me.userId(), id);
         return ResponseEntity.noContent().build();
     }
 
     /** Progress of the current or last fetch; {@code total} is null until the folders have been searched. */
-    record FetchStatus(FetchRun.Kind kind, LocalDate from, Integer total, int checked, int created,
+    record FetchStatus(Long mailboxId, FetchRun.Kind kind, LocalDate from, Integer total, int checked, int created,
             FetchRun.State state, String error, Instant startedAt, Instant finishedAt) {
 
-        static FetchStatus of(FetchRun r) {
-            return new FetchStatus(r.kind(), r.from(), r.total(), r.checked(), r.created(), r.state(), r.error(),
-                    r.startedAt(), r.finishedAt());
+        static FetchStatus of(FetchRun r, ShareRole role) {
+            return new FetchStatus(r.mailboxId(), r.kind(), r.from(), r.total(), r.checked(), r.created(), r.state(),
+                    errorFor(r.error(), role), r.startedAt(), r.finishedAt());
         }
     }
 
-    /** Empty body if the mailbox is switched off: then nothing is fetched, as before. */
-    @PostMapping("/mailbox/poll")
-    ResponseEntity<FetchStatus> pollNow(@AuthenticationPrincipal LogisPrincipal me) {
-        if (mailboxes.get(me.userId()).isEmpty()) {
-            throw ApiException.notFound("Kein Postfach eingerichtet");
-        }
-        var run = mails.beginPoll(me.userId(), true);
+    /** Error texts can name the server or folders, which only the user who set the mailbox up sees. */
+    private static String errorFor(String error, ShareRole role) {
+        return error == null || role == ShareRole.OWNER ? error : "Abruf fehlgeschlagen";
+    }
+
+    /** Empty body if the mailbox is switched off: then nothing is fetched. */
+    @PostMapping("/mailboxes/{id}/poll")
+    ResponseEntity<FetchStatus> pollNow(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
+        mailboxes.require(me.userId(), id, ShareRole.EDITOR);
+        var run = mails.beginPoll(id, true);
         if (run == null) {
             return ResponseEntity.accepted().build();
         }
         executor.execute(() -> mails.run(run));
-        return ResponseEntity.accepted().body(FetchStatus.of(run));
+        return ResponseEntity.accepted().body(FetchStatus.of(run, ShareRole.EDITOR));
     }
 
-    @PostMapping("/mailbox/fetch-older")
+    @PostMapping("/mailboxes/{id}/fetch-older")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    FetchStatus fetchOlder(@RequestBody FetchOlderRequest body, @AuthenticationPrincipal LogisPrincipal me) {
-        var run = mails.beginOlder(me.userId(), body.from());
+    FetchStatus fetchOlder(@PathVariable Long id, @RequestBody FetchOlderRequest body,
+            @AuthenticationPrincipal LogisPrincipal me) {
+        mailboxes.require(me.userId(), id, ShareRole.EDITOR);
+        var run = mails.beginOlder(id, body.from());
         executor.execute(() -> mails.run(run));
-        return FetchStatus.of(run);
+        return FetchStatus.of(run, ShareRole.EDITOR);
     }
 
-    /** The user's own fetch only; empty body when there was none since the start of the application. */
-    @GetMapping("/mailbox/fetch-status")
-    ResponseEntity<FetchStatus> fetchStatus(@AuthenticationPrincipal LogisPrincipal me) {
-        return mails.fetchRun(me.userId()).map(FetchStatus::of).map(ResponseEntity::ok)
-                .orElse(ResponseEntity.noContent().build());
+    /** The current or last fetch of each mailbox the user can see; none for mailboxes not fetched since the start. */
+    @GetMapping("/mailboxes/fetch-status")
+    List<FetchStatus> fetchStatus(@AuthenticationPrincipal LogisPrincipal me) {
+        return mailboxes.list(me.userId()).stream().flatMap(a -> mails.fetchRun(a.mailbox().getId())
+                .map(run -> FetchStatus.of(run, a.role())).stream()).toList();
     }
 
     @GetMapping("/inbox")
@@ -184,12 +227,12 @@ class MailController {
 
     @PostMapping("/inbox/{id}/retry")
     InboxItem retry(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
-        return item(mails.retry(me.userId(), id));
+        return item(mails.visible(me.userId(), mails.retry(me.userId(), id)));
     }
 
     @PostMapping("/inbox/{id}/ignore")
     InboxItem ignore(@PathVariable Long id, @AuthenticationPrincipal LogisPrincipal me) {
-        return item(mails.ignore(me.userId(), id));
+        return item(mails.visible(me.userId(), mails.ignore(me.userId(), id)));
     }
 
     @DeleteMapping("/inbox/{id}")
@@ -198,10 +241,13 @@ class MailController {
         return ResponseEntity.noContent().build();
     }
 
-    private MailboxView view(Mailbox m) {
-        return new MailboxView(true, m.getHost(), m.getPort(), m.getUsername(), true, m.getFolders(), m.isUseTls(),
-                m.getCutoffDate(), m.isEnabled(), m.getLastPollAt(), m.getLastError(), mails.aiEnabled(),
-                m.isAdminExportAllowed(), exportLog.last(m.getOwnerUserId())
-                        .map(e -> new LastExport(e.at(), e.mailCount(), e.adminName())).orElse(null));
+    private MailboxView view(Mailbox m, ShareRole role) {
+        var settings = role != ShareRole.OWNER ? null : new SettingsView(m.getHost(), m.getPort(), m.getUsername(),
+                true, m.getFolders(), m.isUseTls(), m.getCutoffDate(), m.isAdminExportAllowed(),
+                exportLog.last(m.getId()).map(e -> new LastExport(e.at(), e.mailCount(), e.adminName()))
+                        .orElse(null));
+        return new MailboxView(m.getId(), m.getName(), role, users.findById(m.getOwnerUserId())
+                .map(User::getDisplayName).orElse(null), mailboxes.isShared(m.getId()), m.isEnabled(),
+                m.getLastPollAt(), errorFor(m.getLastError(), role), settings);
     }
 }

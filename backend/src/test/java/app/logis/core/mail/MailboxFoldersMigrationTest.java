@@ -36,7 +36,7 @@ class MailboxFoldersMigrationTest {
             }
             var before = db.queryForList("SELECT * FROM core.mailboxes ORDER BY owner_user_id");
 
-            config.target("latest").load().migrate();
+            config.target("20261224.2100").load().migrate();
 
             assertThat(db.queryForList("SELECT * FROM core.mailboxes ORDER BY owner_user_id")).isEqualTo(before);
             assertThat(db.queryForList("SELECT name FROM core.mailbox_folders ORDER BY owner_user_id", String.class))

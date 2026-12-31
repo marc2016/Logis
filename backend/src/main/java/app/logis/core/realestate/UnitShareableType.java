@@ -43,4 +43,9 @@ class UnitShareableType implements ShareableType {
     public Set<ShareRole> allowedRoles() {
         return EnumSet.of(ShareRole.VIEWER, ShareRole.EDITOR);
     }
+
+    @Override
+    public String roleNotAllowed() {
+        return "Für Einheiten gibt es nur die Rollen Lesen und Bearbeiten";
+    }
 }

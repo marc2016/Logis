@@ -39,10 +39,10 @@ A handler can say whether a user may open a linked record. The inbox leaves the 
 Fetch runs are kept per mailbox ID. The poller goes through all enabled mailboxes. „E-Mails brauchen Aufmerksamkeit“ goes to the owner and all editors and names the mailbox; „Postfach-Abruf fehlgeschlagen“ goes to the owner only, since only they can fix it.
 
 ### D8: API and page
-`/api/mail/mailboxes` lists and creates; `/{id}` reads, changes and deletes; `/{id}/poll`, `/{id}/fetch-older`, `/{id}/fetch-status`, `/{id}/folders` and `/{id}/export-consent` replace the single-mailbox paths. A folder list for a mailbox not saved yet is at `/api/mail/mailbox-folders`. The inbox stays one endpoint. The page shows one row per mailbox with its state, „Jetzt abrufen“, „Freigaben“ and „Einstellungen“; the settings open in the existing form. Shares use the generic `/api/shares/mailbox/{id}` and `ShareDialog` with its own description.
+`/api/mail/mailboxes` lists (with the settings only for the owner) and creates; `/{id}` changes and deletes; `/fetch-status` answers for all visible mailboxes at once; `/{id}/poll`, `/{id}/fetch-older`, `/{id}/folders` and `/{id}/export-consent` replace the single-mailbox paths. A folder list for a mailbox not saved yet is at `/api/mail/mailbox-folders`. The inbox stays one endpoint. `/api/vacationrental/mail/assignable-units` lists the units both persons may edit (D5). The page shows one row per mailbox with its state, „Jetzt abrufen“, „Freigaben“ and „Einstellungen“; the settings open in a dialog, and the date for older mails at the mailbox, because editors may fetch too. Shares use the generic `/api/shares/mailbox/{id}` and `ShareDialog` with its own description.
 
 ### D9: Export
-The filter takes mailbox IDs. Consent stays a column on the mailbox. `core.mail_exports` gets a nullable `mailbox_id` and the mailbox name at the time of the export; older rows keep only the user.
+The filter takes mailbox IDs. Consent stays a column on the mailbox. `core.mail_exports` gets a nullable `mailbox_id` and the mailbox name at the time of the export; older rows get the user's mailbox, so its owner still sees the last export, and no name.
 
 ## Risks / Trade-offs
 

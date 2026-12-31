@@ -82,7 +82,7 @@ interface Props {
   objectName: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Roles that may be granted; units only allow reading and editing. */
+  /** Roles that may be granted; units and mailboxes only allow reading and editing. */
   roles?: ShareRole[]
   description?: string
 }
@@ -103,6 +103,7 @@ export function ShareDialog({ objectType, objectId, objectName, open, onOpenChan
       queryClient.invalidateQueries({ queryKey: ledgerKeys.shares(objectType, objectId) }),
       queryClient.invalidateQueries({ queryKey: ledgerKeys.accounts }),
       queryClient.invalidateQueries({ queryKey: realestateKeys.properties }),
+      queryClient.invalidateQueries({ queryKey: ['mail'] }),
     ])
 
   const mutation = useMutation({
@@ -148,7 +149,7 @@ export function ShareDialog({ objectType, objectId, objectName, open, onOpenChan
                 </div>
                 <div className="truncate text-xs text-muted-foreground">{share.username}</div>
               </div>
-              {canManage ? (
+              {canManage && roles.includes(share.role) ? (
                 <div className="ml-auto flex items-center gap-3">
                   <RoleSelect
                     value={share.role}

@@ -67,41 +67,42 @@ class MailExportService {
         this.clock = clock;
     }
 
-    record ExportMailbox(Long ownerUserId, String username, String displayName) {
+    record ExportMailbox(Long id, String name, Long ownerUserId, String username, String displayName) {
     }
 
     /** {@code results} and {@code sources} empty: all; {@code from}/{@code to}: received days, inclusive. */
-    record Filter(List<Long> owners, LocalDate from, LocalDate to, List<String> results, List<String> sources) {
+    record Filter(List<Long> mailboxes, LocalDate from, LocalDate to, List<String> results, List<String> sources) {
 
         Filter {
-            owners = owners == null ? List.of() : List.copyOf(owners);
+            mailboxes = mailboxes == null ? List.of() : List.copyOf(mailboxes);
             results = results == null ? List.of() : List.copyOf(results);
             sources = sources == null ? List.of() : List.copyOf(sources);
         }
     }
 
-    private record Row(Long id, Long ownerUserId, Instant receivedAt, String result, String kind, String source) {
+    private record Row(Long id, Long mailboxId, Instant receivedAt, String result, String kind, String source) {
     }
 
     List<ExportMailbox> mailboxes() {
-        return jdbc.query("SELECT m.owner_user_id, u.username, u.display_name FROM core.mailboxes m "
+        return jdbc.query("SELECT m.id, m.name, m.owner_user_id, u.username, u.display_name FROM core.mailboxes m "
                         + "JOIN core.users u ON u.id = m.owner_user_id WHERE m.admin_export_allowed "
-                        + "ORDER BY lower(u.display_name)",
-                (rs, i) -> new ExportMailbox(rs.getLong(1), rs.getString(2), rs.getString(3)));
+                        + "ORDER BY lower(u.display_name), lower(m.name), m.id",
+                (rs, i) -> new ExportMailbox(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
+                        rs.getString(5)));
     }
 
-    List<String> agencies(List<Long> owners) {
-        var allowed = allowed(owners);
+    List<String> agencies(List<Long> mailboxIds) {
+        var allowed = allowed(mailboxIds);
         if (allowed.isEmpty()) {
             return List.of();
         }
         return jdbc.queryForList("SELECT DISTINCT source FROM core.mails WHERE source IS NOT NULL AND result <> 'DELETED' "
-                + "AND owner_user_id = ANY(?) ORDER BY source", String.class, (Object) allowed.toArray(Long[]::new));
+                + "AND mailbox_id = ANY(?) ORDER BY source", String.class, (Object) allowed.toArray(Long[]::new));
     }
 
     /** Checks consent and the size before anything is written; returns the number of mails. */
     int check(Filter filter) {
-        requireConsent(filter.owners());
+        requireConsent(filter.mailboxes());
         var count = rows(filter).size();
         if (count > MAX_MAILS) {
             throw ApiException.badRequest(TOO_MANY);
@@ -111,7 +112,7 @@ class MailExportService {
 
     /** Writes the ZIP and records the export per mailbox once it is complete. */
     void export(Long adminUserId, Filter filter, OutputStream out) throws IOException {
-        requireConsent(filter.owners());
+        requireConsent(filter.mailboxes());
         var rows = rows(filter);
         var pseudonymizer = new Pseudonymizer(new SecureRandom());
         var rewriter = new MimeRewriter(pseudonymizer);
@@ -119,8 +120,8 @@ class MailExportService {
         var ownerValues = new HashMap<Long, Set<SensitiveValue>>();
         // Addresses on agency domains stay: domains of senders whose mails a handler took (design D5).
         var keepDomains = MimeRewriter.agencyDomains(jdbc.queryForList("SELECT DISTINCT sender FROM core.mails "
-                + "WHERE handler IS NOT NULL AND result <> 'DELETED' AND owner_user_id = ANY(?)", String.class,
-                (Object) filter.owners().toArray(Long[]::new)));
+                + "WHERE handler IS NOT NULL AND result <> 'DELETED' AND mailbox_id = ANY(?)", String.class,
+                (Object) filter.mailboxes().toArray(Long[]::new)));
         handlers.forEach(h -> keepDomains.addAll(MimeRewriter.agencyDomains(h.agencyDomains().stream()
                 .map(d -> "@" + d).toList())));
         var resultLabels = new HashMap<>(CORE_LABELS);
@@ -129,10 +130,11 @@ class MailExportService {
             resultLabels.putAll(h.resultLabels());
             kindLabels.putAll(h.kindLabels());
         });
-        var usernames = usernames(filter.owners());
-        var index = new StringBuilder("﻿Datei;Eingang;Absender;Betreff;Ergebnis;Art;Vermittler;Postfach\r\n");
+        var exported = new HashMap<Long, ExportMailbox>();
+        mailboxes().stream().filter(m -> filter.mailboxes().contains(m.id())).forEach(m -> exported.put(m.id(), m));
+        var index = new StringBuilder("﻿Datei;Eingang;Absender;Betreff;Ergebnis;Art;Vermittler;Inhaber;Postfach\r\n");
         var counts = new LinkedHashMap<Long, Integer>();
-        filter.owners().forEach(o -> counts.put(o, 0));
+        filter.mailboxes().forEach(id -> counts.put(id, 0));
         // Not closed here: the response must stay open until the log is written, so that a client that has the
         // complete download also finds the export in the log.
         var zip = new ZipOutputStream(out, StandardCharsets.UTF_8);
@@ -140,15 +142,17 @@ class MailExportService {
             int n = 0;
             for (var row : rows) {
                 n++;
+                var mailbox = exported.get(row.mailboxId());
+                var ownerId = mailbox.ownerUserId();
                 var raw = jdbc.queryForObject("SELECT raw FROM core.mails WHERE id = ?", byte[].class, row.id());
                 var name = "%04d-%s%s.eml".formatted(n, slug(row.result()), row.source() == null ? "" : "-" + slug(row.source()));
                 String sender = null;
                 String subject = null;
                 try {
-                    var perOwner = sources.computeIfAbsent(row.ownerUserId(),
+                    var perOwner = sources.computeIfAbsent(ownerId,
                             owner -> handlers.stream().map(h -> h.sensitiveValues(owner)).toList());
                     var content = MailContent.parse(raw);
-                    var values = new HashSet<>(ownerValues.computeIfAbsent(row.ownerUserId(), this::ownerValues));
+                    var values = new HashSet<>(ownerValues.computeIfAbsent(ownerId, this::ownerValues));
                     perOwner.forEach(s -> values.addAll(s.of(content)));
                     var rewritten = rewriter.rewrite(raw, values, keepDomains);
                     zip.putNextEntry(new ZipEntry(name));
@@ -161,7 +165,7 @@ class MailExportService {
                     log.warn("Mail {} could not be pseudonymized: {}", row.id(), ex.toString());
                     name = "nicht exportierbar";
                 }
-                counts.merge(row.ownerUserId(), 1, Integer::sum);
+                counts.merge(row.mailboxId(), 1, Integer::sum);
                 index.append(csv(name)).append(';')
                         .append(csv(DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(row.receivedAt().atZone(ZONE)
                                 .toLocalDateTime().withNano(0)))).append(';')
@@ -169,7 +173,7 @@ class MailExportService {
                         .append(csv(resultLabels.getOrDefault(row.result(), row.result()))).append(';')
                         .append(csv(row.kind() == null ? null : kindLabels.getOrDefault(row.kind(), row.kind())))
                         .append(';').append(csv(row.source())).append(';')
-                        .append(csv(usernames.get(row.ownerUserId()))).append("\r\n");
+                        .append(csv(mailbox.username())).append(';').append(csv(mailbox.name())).append("\r\n");
             }
             zip.putNextEntry(new ZipEntry("index.csv"));
             zip.write(index.toString().getBytes(StandardCharsets.UTF_8));
@@ -178,7 +182,8 @@ class MailExportService {
         }
         var now = clock.instant();
         var filters = filtersJson(filter);
-        counts.forEach((owner, count) -> exportLog.record(adminUserId, owner, now, count, filters));
+        counts.forEach((id, count) -> exportLog.record(adminUserId, exported.get(id).ownerUserId(), id,
+                exported.get(id).name(), now, count, filters));
         zip.flush();
     }
 
@@ -210,30 +215,30 @@ class MailExportService {
         return exportLog.all();
     }
 
-    /** Consenting owners among {@code owners}. */
-    private List<Long> allowed(List<Long> owners) {
-        if (owners.isEmpty()) {
+    /** Those of the mailboxes whose owners consented. */
+    private List<Long> allowed(List<Long> mailboxIds) {
+        if (mailboxIds.isEmpty()) {
             return List.of();
         }
-        return jdbc.queryForList("SELECT owner_user_id FROM core.mailboxes WHERE admin_export_allowed "
-                + "AND owner_user_id = ANY(?)", Long.class, (Object) owners.toArray(Long[]::new));
+        return jdbc.queryForList("SELECT id FROM core.mailboxes WHERE admin_export_allowed AND id = ANY(?)",
+                Long.class, (Object) mailboxIds.toArray(Long[]::new));
     }
 
     /** A mailbox without consent is treated as unknown, so its existence is not revealed (design D1). */
-    private void requireConsent(List<Long> owners) {
-        if (owners.isEmpty()) {
+    private void requireConsent(List<Long> mailboxIds) {
+        if (mailboxIds.isEmpty()) {
             throw ApiException.badRequest("Bitte mindestens ein Postfach wählen.");
         }
-        if (new HashSet<>(allowed(owners)).size() != new HashSet<>(owners).size()) {
+        if (new HashSet<>(allowed(mailboxIds)).size() != new HashSet<>(mailboxIds).size()) {
             throw ApiException.notFound(NOT_FOUND);
         }
     }
 
     private List<Row> rows(Filter filter) {
-        var sql = new StringBuilder("SELECT id, owner_user_id, received_at, result, kind, source FROM core.mails "
-                + "WHERE result <> 'DELETED' AND owner_user_id = ANY(?)");
+        var sql = new StringBuilder("SELECT id, mailbox_id, received_at, result, kind, source FROM core.mails "
+                + "WHERE result <> 'DELETED' AND mailbox_id = ANY(?)");
         var args = new ArrayList<Object>();
-        args.add(filter.owners().toArray(Long[]::new));
+        args.add(filter.mailboxes().toArray(Long[]::new));
         if (filter.from() != null) {
             sql.append(" AND received_at >= ?");
             args.add(Timestamp.from(filter.from().atStartOfDay(ZONE).toInstant()));
@@ -251,18 +256,9 @@ class MailExportService {
             args.add(filter.sources().toArray(String[]::new));
         }
         sql.append(" ORDER BY received_at, id");
-        return jdbc.query(sql.toString(), (rs, i) -> new Row(rs.getLong("id"), rs.getLong("owner_user_id"),
+        return jdbc.query(sql.toString(), (rs, i) -> new Row(rs.getLong("id"), rs.getLong("mailbox_id"),
                 rs.getTimestamp("received_at").toInstant(), rs.getString("result"), rs.getString("kind"),
                 rs.getString("source")), args.toArray());
-    }
-
-    private Map<Long, String> usernames(List<Long> owners) {
-        var result = new HashMap<Long, String>();
-        jdbc.query("SELECT id, username FROM core.users WHERE id = ANY(?)",
-                rs -> {
-                    result.put(rs.getLong(1), rs.getString(2));
-                }, (Object) owners.toArray(Long[]::new));
-        return result;
     }
 
     private String filtersJson(Filter filter) {

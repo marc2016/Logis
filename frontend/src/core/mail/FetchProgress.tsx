@@ -8,7 +8,7 @@ function mailsLabel(n: number) {
 }
 
 /** What the current or last fetch is doing: a progress bar while it runs, its result afterwards. */
-export function FetchProgress({ status }: { status: FetchStatus | null | undefined }) {
+export function FetchProgress({ status }: { status: FetchStatus | undefined }) {
   if (!status) return null
   const what = status.kind === 'OLDER' ? `Mails ab ${formatDate(status.from)}` : 'Neue Mails'
 

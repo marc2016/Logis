@@ -26,9 +26,9 @@ class MailPoller {
     void pollAll() {
         for (var mailbox : mailboxes.findByEnabledTrue()) {
             try {
-                mails.pollIfIdle(mailbox.getOwnerUserId());
+                mails.pollIfIdle(mailbox.getId());
             } catch (RuntimeException e) {
-                log.warn("Polling mailbox of user {} failed", mailbox.getOwnerUserId(), e);
+                log.warn("Polling mailbox {} failed", mailbox.getId(), e);
             }
         }
     }

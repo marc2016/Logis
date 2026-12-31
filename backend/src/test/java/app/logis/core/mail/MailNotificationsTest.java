@@ -115,6 +115,7 @@ class MailNotificationsTest extends IntegrationTest {
     private GreenMailUser mailUser;
     private Long userId;
     private MockHttpSession session;
+    private Long mailboxId;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -124,8 +125,7 @@ class MailNotificationsTest extends IntegrationTest {
         session = login(user);
         var body = Map.of("host", "localhost", "port", greenMail.getImap().getPort(), "username", "anna",
                 "password", "geheim", "folders", List.of("INBOX"), "useTls", false, "cutoffDate", "2026-01-01", "enabled", true);
-        mvc.perform(put("/api/mail/mailbox").with(csrf()).session(session).contentType("application/json")
-                .content(json.writeValueAsString(body))).andExpect(status().isOk());
+        mailboxId = createMailbox(session, body);
         TestChannels.switchOn(jdbc, userId, "core.mailAttention", "core.mailFetchFailed");
     }
 
@@ -144,12 +144,12 @@ class MailNotificationsTest extends IntegrationTest {
     @Test
     void oneNotificationPerPollNamesTheNumberAndOnlyTheLongFormNamesSendersAndSubjects() throws Exception {
         deliver("Unbekannt eins", null);
-        service.pollIfIdle(userId);
+        service.pollIfIdle(mailboxId);
 
         var first = recording.await(userId, 1).get(0);
         assertThat(first.title()).isEqualTo("1 E-Mail braucht Aufmerksamkeit");
-        assertThat(first.link()).isEqualTo("https://logis.example.org/posteingang?ergebnis=offen");
-        assertThat(first.text()).doesNotContain("sender@example.org").doesNotContain("Unbekannt eins");
+        assertThat(first.link()).isEqualTo("https://logis.example.org/posteingang?ergebnis=offen&postfach=" + mailboxId);
+        assertThat(first.text()).contains("„Postfach“").doesNotContain("sender@example.org").doesNotContain("Unbekannt eins");
         assertThat(longRecording.await(userId, 1).get(0).text()).contains("– sender@example.org: Unbekannt eins");
 
         deliver("Unbekannt zwei", null);
@@ -204,11 +204,11 @@ class MailNotificationsTest extends IntegrationTest {
     @Test
     void aFailingRegularPollNotifiesOnceUntilItSucceededAgain() throws Exception {
         var port = greenMail.getImap().getPort();
-        service.pollIfIdle(userId);
+        service.pollIfIdle(mailboxId);
         recording.await(userId, 0);
 
         jdbc.update("UPDATE core.mailboxes SET port = 1 WHERE owner_user_id = ?", userId);
-        service.pollIfIdle(userId);
+        service.pollIfIdle(mailboxId);
         var failed = recording.await(userId, 1).get(0);
         assertThat(failed.title()).isEqualTo("Postfach-Abruf fehlgeschlagen");
         assertThat(failed.link()).isEqualTo("https://logis.example.org/posteingang");
@@ -218,25 +218,25 @@ class MailNotificationsTest extends IntegrationTest {
                 .doesNotContainIgnoringCase("connect");
 
         // Still failing: no second notification.
-        service.pollIfIdle(userId);
-        service.pollIfIdle(userId);
+        service.pollIfIdle(mailboxId);
+        service.pollIfIdle(mailboxId);
         recording.await(userId, 1);
 
         jdbc.update("UPDATE core.mailboxes SET port = ? WHERE owner_user_id = ?", port, userId);
-        service.pollIfIdle(userId);
+        service.pollIfIdle(mailboxId);
         jdbc.update("UPDATE core.mailboxes SET port = 1 WHERE owner_user_id = ?", userId);
-        service.pollIfIdle(userId);
+        service.pollIfIdle(mailboxId);
         recording.await(userId, 2);
     }
 
     @Test
     void aFetchTheUserStartsShowsItsErrorOnThePageAndDoesNotNotify() throws Exception {
-        service.pollIfIdle(userId);
+        service.pollIfIdle(mailboxId);
         jdbc.update("UPDATE core.mailboxes SET port = 1 WHERE owner_user_id = ?", userId);
 
         mails.pollNow(userId);
 
-        getWith("/api/mail/mailbox", session).andExpect(jsonPath("$.lastError").exists());
+        getWith("/api/mail/mailboxes", session).andExpect(jsonPath("$.mailboxes[0].lastError").exists());
         recording.await(userId, 0);
     }
 
@@ -260,5 +260,30 @@ class MailNotificationsTest extends IntegrationTest {
         } finally {
             jdbc.update("DELETE FROM core.smtp_settings");
         }
+    }
+
+    @Test
+    void editorsOfASharedMailboxAreToldButNotReaders() throws Exception {
+        var bert = createUser(Role.USER, true);
+        var carla = createUser(Role.USER, true);
+        postJson("/api/shares/mailbox/" + mailboxId, Map.of("userId", bert.id(), "role", "EDITOR"), session)
+                .andExpect(status().isOk());
+        postJson("/api/shares/mailbox/" + mailboxId, Map.of("userId", carla.id(), "role", "VIEWER"), session)
+                .andExpect(status().isOk());
+        for (var user : List.of(bert, carla)) {
+            TestChannels.switchOn(jdbc, user.id(), "core.mailAttention", "core.mailFetchFailed");
+        }
+        deliver("Unbekannt eins", null);
+        service.pollIfIdle(mailboxId);
+        recording.await(userId, 1);
+        recording.await(bert.id(), 1);
+        recording.await(carla.id(), 0);
+
+        // Only the user who set the mailbox up can fix the connection.
+        jdbc.update("UPDATE core.mailboxes SET port = 1 WHERE id = ?", mailboxId);
+        service.pollIfIdle(mailboxId);
+        recording.await(userId, 2);
+        recording.await(bert.id(), 1);
+        recording.await(carla.id(), 0);
     }
 }

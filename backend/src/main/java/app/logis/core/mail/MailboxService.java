@@ -1,5 +1,7 @@
 package app.logis.core.mail;
 
+import app.logis.core.sharing.ShareRole;
+import app.logis.core.sharing.SharingService;
 import app.logis.core.web.ApiException;
 import app.logis.shared.SecretCipher;
 import org.springframework.stereotype.Service;
@@ -7,23 +9,31 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-/** The user's own mailbox settings; the connection is tested before saving. */
+/**
+ * The mailboxes of a user and those shared with them. Only the user who set a mailbox up changes it; the connection
+ * is tested before saving.
+ */
 @Service
 @Transactional
 class MailboxService {
 
     static final String UNREACHABLE = "Das Postfach ist nicht erreichbar oder die Anmeldung ist fehlgeschlagen";
+    static final String NOT_FOUND = "Postfach nicht gefunden";
     static final int MAX_FOLDERS = 100;
 
     private final MailboxRepository mailboxes;
     private final ImapClient imap;
     private final SecretCipher cipher;
     private final Clock clock;
+    private final SharingService sharing;
 
-    MailboxService(MailboxRepository mailboxes, ImapClient imap, SecretCipher cipher, Clock clock) {
+    MailboxService(MailboxRepository mailboxes, ImapClient imap, SecretCipher cipher, Clock clock,
+            SharingService sharing) {
+        this.sharing = sharing;
         this.clock = clock;
         this.mailboxes = mailboxes;
         this.imap = imap;
@@ -31,17 +41,57 @@ class MailboxService {
     }
 
     /** {@code password} may be empty to keep the stored one, as long as host and username stay the same. */
-    record MailboxInput(String host, Integer port, String username, String password, List<String> folders,
+    record MailboxInput(String name, String host, Integer port, String username, String password, List<String> folders,
             Boolean useTls, LocalDate cutoffDate, Boolean enabled) {
     }
 
-    @Transactional(readOnly = true)
-    Optional<Mailbox> get(Long userId) {
-        return mailboxes.findById(userId);
+    /** A mailbox with the user's role on it. */
+    record Accessible(Mailbox mailbox, ShareRole role) {
     }
 
-    Mailbox save(Long userId, MailboxInput input) {
-        var existing = mailboxes.findById(userId);
+    /** The user's own mailboxes first, then the shared ones, each by name. */
+    @Transactional(readOnly = true)
+    List<Accessible> list(Long userId) {
+        var roles = sharing.rolesFor(Mailbox.SHARE_TYPE, userId, ShareRole.VIEWER);
+        return mailboxes.findAllById(roles.keySet()).stream().map(m -> new Accessible(m, roles.get(m.getId())))
+                .sorted(Comparator.comparing((Accessible a) -> a.role() != ShareRole.OWNER)
+                        .thenComparing(a -> a.mailbox().getName(), String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(a -> a.mailbox().getId())).toList();
+    }
+
+    /** The mailbox if the user has at least the role; 404 without a share, 403 for a role that is too low. */
+    @Transactional(readOnly = true)
+    Mailbox require(Long userId, Long mailboxId, ShareRole minimum) {
+        var role = sharing.roleOf(Mailbox.SHARE_TYPE, mailboxId, userId)
+                .orElseThrow(() -> ApiException.notFound(NOT_FOUND));
+        if (!role.atLeast(minimum)) {
+            throw ApiException.forbidden("Dafür fehlt die Berechtigung.");
+        }
+        return mailboxes.findById(mailboxId).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
+    }
+
+    /** Whether anyone besides the owner sees the mailbox. */
+    @Transactional(readOnly = true)
+    boolean isShared(Long mailboxId) {
+        return sharing.usersWithRole(Mailbox.SHARE_TYPE, mailboxId, ShareRole.VIEWER).size() > 1;
+    }
+
+    Mailbox create(Long userId, MailboxInput input) {
+        var mailbox = save(new Mailbox(userId), Optional.empty(), input);
+        sharing.grantOwner(Mailbox.SHARE_TYPE, mailbox.getId(), userId);
+        return mailbox;
+    }
+
+    Mailbox update(Long userId, Long mailboxId, MailboxInput input) {
+        var mailbox = require(userId, mailboxId, ShareRole.OWNER);
+        return save(mailbox, Optional.of(mailbox), input);
+    }
+
+    private Mailbox save(Mailbox mailbox, Optional<Mailbox> existing, MailboxInput input) {
+        var label = required(input.name(), "Bitte einen Namen angeben.");
+        if (label.length() > 100) {
+            throw ApiException.badRequest("Der Name ist zu lang.");
+        }
         var connection = connection(input, existing);
         if (input.cutoffDate() == null) {
             throw ApiException.badRequest("Bitte einen Stichtag angeben.");
@@ -57,18 +107,22 @@ class MailboxService {
         } catch (ImapClient.ImapException e) {
             throw ApiException.badRequest(UNREACHABLE);
         }
-        var mailbox = existing.orElseGet(() -> new Mailbox(userId));
-        mailbox.apply(connection.host(), connection.port(), connection.username(),
+        mailbox.apply(label, connection.host(), connection.port(), connection.username(),
                 cipher.encrypt(connection.password()), folders, connection.useTls(), input.cutoffDate(),
                 input.enabled() == null || input.enabled());
         return mailboxes.save(mailbox);
     }
 
-    /** The folders of the account the entered connection leads to; nothing is saved. */
+    /**
+     * The folders of the account the entered connection leads to; nothing is saved. {@code mailboxId} is null for a
+     * mailbox that is not saved yet.
+     */
     @Transactional(readOnly = true)
-    List<ImapClient.FolderInfo> listFolders(Long userId, MailboxInput input) {
+    List<ImapClient.FolderInfo> listFolders(Long userId, Long mailboxId, MailboxInput input) {
+        var existing = mailboxId == null ? Optional.<Mailbox>empty()
+                : Optional.of(require(userId, mailboxId, ShareRole.OWNER));
         try {
-            return imap.folders(connection(input, mailboxes.findById(userId)));
+            return imap.folders(connection(input, existing));
         } catch (ImapClient.ImapException e) {
             throw ApiException.badRequest(UNREACHABLE);
         }
@@ -128,15 +182,18 @@ class MailboxService {
     private static final java.util.Set<String> INTERNAL_HOSTS = java.util.Set.of("db", "backend", "frontend", "backup",
             "metadata.google.internal");
 
-    /** Only the owner calls this, through their own mailbox settings (design D1 of admin-mail-export). */
-    Mailbox allowAdminExport(Long userId, boolean allowed) {
-        var mailbox = mailboxes.findById(userId).orElseThrow(() -> ApiException.notFound("Kein Postfach eingerichtet"));
+    /** Only the user who set the mailbox up decides (design D1 of admin-mail-export). */
+    Mailbox allowAdminExport(Long userId, Long mailboxId, boolean allowed) {
+        var mailbox = require(userId, mailboxId, ShareRole.OWNER);
         mailbox.allowAdminExport(allowed, clock.instant());
         return mailbox;
     }
 
-    void delete(Long userId) {
-        mailboxes.findById(userId).ifPresent(mailboxes::delete);
+    /** Removes the mailbox and its shares; its mails stay with the user who set it up. */
+    void delete(Long userId, Long mailboxId) {
+        var mailbox = require(userId, mailboxId, ShareRole.OWNER);
+        sharing.deleteAll(Mailbox.SHARE_TYPE, mailboxId);
+        mailboxes.delete(mailbox);
     }
 
     private static String required(String value, String message) {

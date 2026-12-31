@@ -79,7 +79,7 @@ A user SHALL be able to configure IMAP mailboxes, each with a name, host, port, 
 - **THEN** the system rejects this with „Das Postfach ist nicht erreichbar oder die Anmeldung ist fehlgeschlagen“ without connecting
 
 ### Requirement: Inbox
-A user SHALL see the mails of all their own mailboxes and of the mailboxes shared with them in one list, with mailbox, date, sender, subject, and what the handling part reported (kind, result, linked record). They SHALL be able to open the mail text and, in their own mailboxes and those shared with „Bearbeiten“, retry processing, ignore a mail and delete it; handling parts MAY offer further actions, such as assigning a unit. Deleting MUST remove the stored content including guest data and MUST keep the mail from being fetched again; it applies to everyone the mailbox is shared with, and the confirmation MUST say so. Users without a share on a mailbox MUST NOT see its mails. The only exception is the pseudonymized export by an admin, which needs the owner's consent (see `mail-export`).
+A user SHALL see the mails of all their own mailboxes and of the mailboxes shared with them in one list, with mailbox, date, sender, subject, and what the handling part reported (kind, result, linked record). On phones the list MAY leave the mailbox out; the filter and the opened mail still name it. They SHALL be able to open the mail text and, in their own mailboxes and those shared with „Bearbeiten“, retry processing, ignore a mail and delete it; handling parts MAY offer further actions, such as assigning a unit. Deleting MUST remove the stored content including guest data and MUST keep the mail from being fetched again; it applies to everyone the mailbox is shared with, and the confirmation MUST say so. Users without a share on a mailbox MUST NOT see its mails. The only exception is the pseudonymized export by an admin, which needs the owner's consent (see `mail-export`).
 
 #### Scenario: Retry after assigning a unit
 - **WHEN** Anna assigns a unit to a mail „Einheit zuordnen“
@@ -94,19 +94,19 @@ A user SHALL see the mails of all their own mailboxes and of the mailboxes share
 - **THEN** they find neither the inbox nor an export of it
 
 ### Requirement: Fetch progress
-While a fetch of a mailbox runs, whether started by „Jetzt abrufen“, by „Ältere Mails abrufen“ or by the regular poll, the inbox page SHALL show at that mailbox, to everyone who can see it, that it runs, from which date it fetches, how many of the found mails have been checked and how many of them were new, and a progress bar. The fetch buttons of that mailbox MUST be disabled while it runs. When the fetch ends, the settings SHALL show its result („Abruf abgeschlossen: 12 neue Mails“ or the error) and the inbox SHALL show the new mails without a manual reload.
+While a fetch of a mailbox runs, whether started by „Jetzt abrufen“, by „Ältere Mails abrufen“ or by the regular poll, the inbox page SHALL show at that mailbox, to everyone who can see it, that it runs, from which date it fetches, how many of the found mails have been checked and how many of them were new, and a progress bar. The fetch buttons of that mailbox MUST be disabled while it runs. When the fetch ends, the page SHALL show at that mailbox its result („Abruf abgeschlossen: 12 neue Mails“ or the error) and the inbox SHALL show the new mails without a manual reload.
 
 #### Scenario: Progress of a long fetch
 - **WHEN** Anna fetches older mails from 2023-01-01 and the folder holds 400 mails since then
-- **THEN** the settings show the progress, for example „Mails ab 01.01.2023: 120 von 400 geprüft, 35 neu“, and the buttons are disabled
+- **THEN** the mailbox shows the progress, for example „Mails ab 01.01.2023: 120 von 400 geprüft, 35 neu“, and the buttons are disabled
 
 #### Scenario: Fetch ends
 - **WHEN** the fetch has checked all 400 mails and 90 of them were new
-- **THEN** the settings show „Abruf abgeschlossen: 90 neue Mails“ and the inbox lists them
+- **THEN** the mailbox shows „Abruf abgeschlossen: 90 neue Mails“ and the inbox lists them
 
 #### Scenario: Fetch fails
 - **WHEN** the mailbox becomes unreachable during a fetch
-- **THEN** the settings show the error, the mails processed so far stay in the inbox, and the buttons are enabled again
+- **THEN** the mailbox shows the error, the mails processed so far stay in the inbox, and the buttons are enabled again
 
 ### Requirement: Sort and filter the inbox
 The inbox SHALL be sortable by each of its columns (Postfach, Eingang, Absender, Betreff, Art, Ergebnis) in both directions, newest mails first by default. It SHALL offer filters for the mailbox, the result, the kind, the sender, the received period (from, to) and a text search in the subject, which combine with each other. A quick filter „Offen“ SHALL show only mails that need attention (such as „Nicht erkannt“, „Fehler“ or mails waiting for a unit). The active filters and sorting SHALL be kept in the page address, so they survive a reload, and SHALL be clearable at once. Bulk actions MUST apply only to selected mails that are visible.
@@ -187,3 +187,22 @@ Besides the mail text, a user SHALL be able to open a mail they can see in their
 #### Scenario: Another user's mail
 - **WHEN** Bert opens the address of the original of one of Anna's mails
 - **THEN** the system answers „Mail nicht gefunden“
+
+### Requirement: Choose the date for older mails
+For every mailbox the user may fetch, the inbox page SHALL offer the quick ranges „1 Jahr“, „2 Jahre“ and „5 Jahre“, counted back from today, and a date field for any other start date. The date field SHALL accept a typed date in the form `TT.MM.JJJJ` and SHALL offer a calendar in which month and year can be chosen directly. „Ältere Mails abrufen“ MUST be enabled as soon as a valid date is chosen. A date that is incomplete or invalid MUST show „Bitte ein gültiges Datum eingeben.“, and a date in the future MUST show „Das Datum darf nicht in der Zukunft liegen.“. The page MUST state that already fetched mails are skipped.
+
+#### Scenario: Jump back several years
+- **WHEN** Anna chooses „5 Jahre“ on 2026-11-18
+- **THEN** the start date 18.11.2021 is set and „Ältere Mails abrufen“ is enabled
+
+#### Scenario: Type a date
+- **WHEN** Anna types 01.03.2023 into the date field
+- **THEN** „Ältere Mails abrufen“ is enabled and fetches mails from 2023-03-01
+
+#### Scenario: Incomplete date
+- **WHEN** Anna types 01.03.20 and leaves the field
+- **THEN** the field shows „Bitte ein gültiges Datum eingeben.“ and the button stays disabled
+
+#### Scenario: Pick a year in the calendar
+- **WHEN** Anna opens the calendar and selects the year 2022 and the month January
+- **THEN** the calendar shows January 2022 without paging through the months in between

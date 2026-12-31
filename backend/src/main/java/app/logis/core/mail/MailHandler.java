@@ -5,12 +5,21 @@ import java.util.Set;
 
 /**
  * Handles fetched mails it understands, e.g. booking mails in vacation rental. The core offers each mail to the
- * handlers in {@code @Order} until one returns a result. Handlers act with the rights of the mailbox owner.
+ * handlers in {@code @Order} until one returns a result. Handlers act with the rights of the user who set up
+ * the mailbox.
  */
 public interface MailHandler {
 
     /** Stable key, e.g. {@code vacationrental.booking}. */
     String key();
+
+    /**
+     * Those of the records linked to mails of this handler that the user may open. The inbox offers no link to any
+     * other record, since a shared mailbox gives no rights on what its mails created.
+     */
+    default Set<Long> openable(Long userId, String linkType, Set<Long> linkIds) {
+        return Set.of();
+    }
 
     /** Whether the handler sends mails to an AI service; the inbox settings say so. */
     default boolean usesAi() {

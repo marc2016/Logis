@@ -7,7 +7,7 @@ Lets an admin export pseudonymized copies of stored mails from mailboxes whose o
 ## Requirements
 
 ### Requirement: Consent to the admin export
-The mailbox settings SHALL offer the switch „Admins dürfen meine Mails pseudonymisiert exportieren“, off by default and for existing mailboxes. Only the mailbox owner SHALL be able to change it. While it is off, no admin MUST be able to see the mailbox in the export or export any of its mails. Switching it off MUST take effect for every export started afterwards.
+The mailbox settings SHALL offer the switch „Admins dürfen meine Mails pseudonymisiert exportieren“, off by default and for existing mailboxes. It SHALL apply to one mailbox only. Only the user who set up the mailbox SHALL be able to change it, not the users it is shared with. While it is off, no admin MUST be able to see the mailbox in the export or export any of its mails. Switching it off MUST take effect for every export started afterwards.
 
 #### Scenario: No consent
 - **WHEN** Anna has not switched on the consent and an admin opens „Mail-Export“
@@ -20,6 +20,10 @@ The mailbox settings SHALL offer the switch „Admins dürfen meine Mails pseudo
 #### Scenario: Only the owner decides
 - **WHEN** an admin tries to switch on the consent for Anna's mailbox
 - **THEN** the system rejects it, and the consent stays off
+
+#### Scenario: Consent for one of two mailboxes
+- **WHEN** Anna switches the consent on for „Vermittler“ but not for „Rechnungen“
+- **THEN** the admin is offered „Vermittler“ only
 
 ### Requirement: Export mails as an admin
 On the page „Mail-Export“ under *Einstellungen*, an admin SHALL be able to export the stored mails of one or more consenting mailboxes, filtered by period (received from, to), result and agency, which combine with each other. Deleted mails MUST never be exported. The export MUST need a fresh sign-in like the rest of the admin area. Users without the role `ADMIN` MUST NOT be able to export.
@@ -59,11 +63,11 @@ The export SHALL be a ZIP file with one `.eml` file per mail and a file `index.c
 - **THEN** its `.eml` file contains no PDF
 
 ### Requirement: Export index
-The file `index.csv` SHALL list one row per exported mail with the file name, the received date, the pseudonymized sender and subject, the result, the kind, the agency and the mailbox owner's username. Result and kind SHALL be the German labels the inbox shows, such as „Buchung angelegt“ and „Bestätigung“. A code without a label SHALL appear as it is.
+The file `index.csv` SHALL list one row per exported mail with the file name, the received date, the pseudonymized sender and subject, the result, the kind, the agency, the mailbox owner's username and the mailbox name. Result and kind SHALL be the German labels the inbox shows, such as „Buchung angelegt“ and „Bestätigung“. A code without a label SHALL appear as it is.
 
 #### Scenario: Index row
 - **WHEN** Anna's unrecognised Fewo & Meer mail from 2026-11-03 is exported
-- **THEN** `index.csv` has a row with its file name, 2026-11-03, the result „Nicht erkannt“, the agency „Fewo & Meer“ and Anna's username
+- **THEN** `index.csv` has a row with its file name, 2026-11-03, the result „Nicht erkannt“, the agency „Fewo & Meer“, Anna's username and the mailbox name
 
 #### Scenario: Vacation rental labels
 - **WHEN** a booking confirmation that created a booking is exported
@@ -124,7 +128,7 @@ Every export SHALL be recorded per mailbox with the admin, the time, the number 
 
 #### Scenario: Admin sees the log
 - **WHEN** the admin opens „Mail-Export“ after two exports
-- **THEN** both are listed with mailbox, number of mails and filters, the newest first
+- **THEN** both are listed with owner, mailbox, number of mails and filters, the newest first
 
 ### Requirement: Export duration
 Pseudonymizing a mail SHALL take time roughly proportional to the mail's length plus the number of known values. The time MUST NOT grow with the product of the two. An export of 600 mails SHALL be ready within one minute, even when the mailbox owner can see bookings with several thousand guest values.

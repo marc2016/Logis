@@ -21,7 +21,7 @@ export function TodoTile() {
     ...INBOX_RESULTS.map((code) => ({
       label: labels.result(code),
       to: `/posteingang?ergebnis=${code}`,
-      count: inbox.filter((m) => m.result === code).length,
+      count: inbox.filter((m) => m.canEdit && m.result === code).length,
     })),
     ...sources.map((s, i) => ({ label: s.label, to: s.to, count: counts[i].data ?? 0 })),
   ].filter((r) => r.count > 0)

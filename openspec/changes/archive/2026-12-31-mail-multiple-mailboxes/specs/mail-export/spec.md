@@ -20,11 +20,11 @@ The mailbox settings SHALL offer the switch „Admins dürfen meine Mails pseudo
 - **THEN** the admin is offered „Vermittler“ only
 
 ### Requirement: Export index
-The file `index.csv` SHALL list one row per exported mail with the file name, the received date, the pseudonymized sender and subject, the result, the kind, the agency the mailbox owner's username and the mailbox name. Result and kind SHALL be the German labels the inbox shows, such as „Buchung angelegt“ and „Bestätigung“. A code without a label SHALL appear as it is.
+The file `index.csv` SHALL list one row per exported mail with the file name, the received date, the pseudonymized sender and subject, the result, the kind, the agency, the mailbox owner's username and the mailbox name. Result and kind SHALL be the German labels the inbox shows, such as „Buchung angelegt“ and „Bestätigung“. A code without a label SHALL appear as it is.
 
 #### Scenario: Index row
 - **WHEN** Anna's unrecognised Fewo & Meer mail from 2026-11-03 is exported
-- **THEN** `index.csv` has a row with its file name, 2026-11-03, the result „Nicht erkannt“, the agency „Fewo & Meer“ Anna's username and the mailbox name
+- **THEN** `index.csv` has a row with its file name, 2026-11-03, the result „Nicht erkannt“, the agency „Fewo & Meer“, Anna's username and the mailbox name
 
 #### Scenario: Vacation rental labels
 - **WHEN** a booking confirmation that created a booking is exported
