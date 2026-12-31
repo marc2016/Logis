@@ -31,25 +31,33 @@ class MailExportTest extends IntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    private record Owner(TestUser user, MockHttpSession session) {
+    private record Owner(TestUser user, MockHttpSession session, Long mailboxId) {
     }
 
     private Owner ownerWithMailbox(boolean consent) throws Exception {
         var user = createUser(Role.USER, true);
-        jdbc.update("INSERT INTO core.mailboxes (owner_user_id, host, port, username, password_enc, cutoff_date) "
-                + "VALUES (?, 'imap.example.org', 993, ?, 'enc', DATE '2026-01-01')", user.id(), user.username());
-        var session = login(user);
+        var owner = new Owner(user, login(user), insertMailbox(user, "Vermittler"));
         if (consent) {
-            consent(session, true);
+            consent(owner, true);
         }
-        return new Owner(user, session);
+        return owner;
     }
 
-    private void consent(MockHttpSession session, boolean allowed) throws Exception {
-        mvc.perform(put("/api/mail/mailbox/export-consent").with(csrf()).session(session)
+    private Long insertMailbox(TestUser user, String name) {
+        var id = jdbc.queryForObject("INSERT INTO core.mailboxes (owner_user_id, name, host, port, username, "
+                + "password_enc, cutoff_date) VALUES (?, ?, 'imap.example.org', 993, ?, 'enc', DATE '2026-01-01') "
+                + "RETURNING id", Long.class, user.id(), name, user.username());
+        jdbc.update("INSERT INTO core.object_shares (object_type, object_id, user_id, role) "
+                + "VALUES ('mailbox', ?, ?, 'OWNER')", id, user.id());
+        return id;
+    }
+
+    private void consent(Owner owner, boolean allowed) throws Exception {
+        mvc.perform(put("/api/mail/mailboxes/" + owner.mailboxId() + "/export-consent").with(csrf())
+                        .session(owner.session())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"allowed\":" + allowed + "}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.adminExportAllowed").value(allowed));
+                .andExpect(jsonPath("$.settings.adminExportAllowed").value(allowed));
     }
 
     private static String eml(String subject, String body, String from) {
@@ -62,10 +70,10 @@ class MailExportTest extends IntegrationTest {
     private Long mail(Owner owner, String received, String result, String source, String eml) {
         // As stored by the inbox: a handler is set when a part of Logis took the mail.
         var handler = result.equals("NOT_RECOGNISED") || result.equals("DELETED") ? null : "test.stub";
-        return jdbc.queryForObject("INSERT INTO core.mails (owner_user_id, message_id, received_at, sender, subject, "
-                        + "raw, result, source, handler) VALUES (?, ?, ?, 'buchung@agentur.example', 'betreff', ?, ?, ?, ?) "
+        return jdbc.queryForObject("INSERT INTO core.mails (owner_user_id, mailbox_id, message_id, received_at, sender, "
+                        + "subject, raw, result, source, handler) VALUES (?, ?, ?, ?, 'buchung@agentur.example', 'betreff', ?, ?, ?, ?) "
                         + "RETURNING id", Long.class,
-                owner.user().id(), UUID.randomUUID().toString(), Timestamp.from(Instant.parse(received)),
+                owner.user().id(), owner.mailboxId(), UUID.randomUUID().toString(), Timestamp.from(Instant.parse(received)),
                 eml.getBytes(StandardCharsets.UTF_8), result, source, handler);
     }
 
@@ -91,16 +99,16 @@ class MailExportTest extends IntegrationTest {
     @Test
     void consentIsOffByDefaultAndOnlyTheOwnerChangesIt() throws Exception {
         var anna = ownerWithMailbox(false);
-        getWith("/api/mail/mailbox", anna.session()).andExpect(jsonPath("$.adminExportAllowed").value(false))
-                .andExpect(jsonPath("$.lastExport").doesNotExist());
-        consent(anna.session(), true);
-        consent(anna.session(), false);
+        getWith("/api/mail/mailboxes", anna.session()).andExpect(jsonPath("$.mailboxes[0].settings.adminExportAllowed").value(false))
+                .andExpect(jsonPath("$.mailboxes[0].settings.lastExport").doesNotExist());
+        consent(anna, true);
+        consent(anna, false);
 
-        // An admin has no endpoint for another user's consent; their own call only concerns their own mailbox.
+        // To an admin, another user's mailbox does not exist.
         var admin = login(createUser(Role.ADMIN, true));
-        mvc.perform(put("/api/mail/mailbox/export-consent").with(csrf()).session(admin)
+        mvc.perform(put("/api/mail/mailboxes/" + anna.mailboxId() + "/export-consent").with(csrf()).session(admin)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"allowed\":true}")).andExpect(status().isNotFound());
-        getWith("/api/mail/mailbox", anna.session()).andExpect(jsonPath("$.adminExportAllowed").value(false));
+        getWith("/api/mail/mailboxes", anna.session()).andExpect(jsonPath("$.mailboxes[0].settings.adminExportAllowed").value(false));
     }
 
     @Test
@@ -113,17 +121,17 @@ class MailExportTest extends IntegrationTest {
         assertThat(mailboxes.findValuesAsString("username")).contains(anna.user().username())
                 .doesNotContain(bert.user().username());
 
-        export(admin, Map.of("owners", List.of(bert.user().id()))).andExpect(status().isNotFound());
-        export(admin, Map.of("owners", List.of(anna.user().id(), bert.user().id()))).andExpect(status().isNotFound());
+        export(admin, Map.of("mailboxes", List.of(bert.mailboxId()))).andExpect(status().isNotFound());
+        export(admin, Map.of("mailboxes", List.of(anna.mailboxId(), bert.mailboxId()))).andExpect(status().isNotFound());
 
-        consent(anna.session(), false);
-        export(admin, Map.of("owners", List.of(anna.user().id()))).andExpect(status().isNotFound());
+        consent(anna, false);
+        export(admin, Map.of("mailboxes", List.of(anna.mailboxId()))).andExpect(status().isNotFound());
     }
 
     @Test
     void onlyAdmins() throws Exception {
         var anna = ownerWithMailbox(true);
-        export(anna.session(), Map.of("owners", List.of(anna.user().id()))).andExpect(status().isForbidden());
+        export(anna.session(), Map.of("mailboxes", List.of(anna.mailboxId()))).andExpect(status().isForbidden());
         getWith("/api/admin/mail-export/mailboxes", anna.session()).andExpect(status().isForbidden());
     }
 
@@ -146,10 +154,10 @@ class MailExportTest extends IntegrationTest {
         mail(anna, "2026-11-03T11:00:00Z", "DELETED", "Fewo & Meer", "");
         var admin = login(createUser(Role.ADMIN, true));
 
-        var agencies = body(getWith("/api/admin/mail-export/agencies?owners=" + anna.user().id(), admin));
+        var agencies = body(getWith("/api/admin/mail-export/agencies?mailboxes=" + anna.mailboxId(), admin));
         assertThat(agencies.toString()).isEqualTo("[\"Fewo & Meer\",\"Holidu\"]");
 
-        var zip = export(admin, Map.of("owners", List.of(anna.user().id()), "from", "2026-11-01", "to", "2026-11-30",
+        var zip = export(admin, Map.of("mailboxes", List.of(anna.mailboxId()), "from", "2026-11-01", "to", "2026-11-30",
                 "results", List.of("NOT_RECOGNISED"), "sources", List.of("Fewo & Meer")))
                 .andExpect(status().isOk()).andReturn().getResponse();
         assertThat(zip.getContentType()).isEqualTo("application/zip");
@@ -160,15 +168,15 @@ class MailExportTest extends IntegrationTest {
 
         var index = files.get("index.csv").lines().toList();
         assertThat(index).hasSize(2);
-        assertThat(index.get(0)).isEqualTo("﻿Datei;Eingang;Absender;Betreff;Ergebnis;Art;Vermittler;Postfach");
+        assertThat(index.get(0)).isEqualTo("﻿Datei;Eingang;Absender;Betreff;Ergebnis;Art;Vermittler;Inhaber;Postfach");
         assertThat(index.get(1)).isEqualTo("0001-not-recognised-fewo-meer.eml;2026-11-03T10:00:00;"
-                + "Agentur <buchung@agentur.example>;A;Nicht erkannt;;Fewo & Meer;" + anna.user().username());
+                + "Agentur <buchung@agentur.example>;A;Nicht erkannt;;Fewo & Meer;" + anna.user().username() + ";Vermittler");
 
         // The agency's address stays because Logis recognised mails from its domain; an unknown sender's does not.
         mail(anna, "2026-11-05T10:00:00Z", "NOT_RECOGNISED", null, eml("E", "fünf", "<info@unbekannt.example>"));
 
         // Without filters: all but the deleted mail.
-        var all = unzip(export(admin, Map.of("owners", List.of(anna.user().id()))).andReturn().getResponse()
+        var all = unzip(export(admin, Map.of("mailboxes", List.of(anna.mailboxId()))).andReturn().getResponse()
                 .getContentAsByteArray());
         assertThat(all).hasSize(6);
         assertThat(String.join("\n", all.values())).contains("buchung@agentur.example")
@@ -183,7 +191,7 @@ class MailExportTest extends IntegrationTest {
                 "Max Beispiel <max.beispiel@example.net>"));
         var admin = login(createUser(Role.ADMIN, true));
 
-        var files = unzip(export(admin, Map.of("owners", List.of(anna.user().id()))).andReturn().getResponse()
+        var files = unzip(export(admin, Map.of("mailboxes", List.of(anna.mailboxId()))).andReturn().getResponse()
                 .getContentAsByteArray());
         var all = String.join("\n", files.values());
         assertThat(all).doesNotContain("max.beispiel@example.net", "0170 1234567", "3704 0044")
@@ -221,7 +229,7 @@ class MailExportTest extends IntegrationTest {
                 "\"Agentur\" <buchung@agentur.example>"));
         var admin = login(createUser(Role.ADMIN, true));
 
-        var files = unzip(export(admin, Map.of("owners", List.of(anna.user().id()))).andReturn().getResponse()
+        var files = unzip(export(admin, Map.of("mailboxes", List.of(anna.mailboxId()))).andReturn().getResponse()
                 .getContentAsByteArray());
         var message = new jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(new java.util.Properties()),
                 new ByteArrayInputStream(files.get("0001-not-recognised.eml").getBytes(StandardCharsets.UTF_8)));
@@ -242,7 +250,7 @@ class MailExportTest extends IntegrationTest {
         mail(anna, "2026-11-03T10:00:00Z", "NOT_RECOGNISED", null, eml("Frage", "Hallo", "<max.privat@gmx.de>"));
         var admin = login(createUser(Role.ADMIN, true));
 
-        var all = String.join("\n", unzip(export(admin, Map.of("owners", List.of(anna.user().id()))).andReturn()
+        var all = String.join("\n", unzip(export(admin, Map.of("mailboxes", List.of(anna.mailboxId()))).andReturn()
                 .getResponse().getContentAsByteArray()).values());
         assertThat(all).contains("service@fewoundmeer.de").doesNotContain("max.privat@gmx.de");
     }
@@ -255,7 +263,7 @@ class MailExportTest extends IntegrationTest {
         jdbc.update("UPDATE core.mails SET kind = 'CONFIRMATION' WHERE id = ?", id);
         var admin = login(createUser(Role.ADMIN, true));
 
-        var index = unzip(export(admin, Map.of("owners", List.of(anna.user().id()))).andReturn().getResponse()
+        var index = unzip(export(admin, Map.of("mailboxes", List.of(anna.mailboxId()))).andReturn().getResponse()
                 .getContentAsByteArray()).get("index.csv").lines().toList();
         assertThat(index.get(1)).contains(";Buchung angelegt;Bestätigung;Fewo & Meer;");
     }
@@ -263,11 +271,11 @@ class MailExportTest extends IntegrationTest {
     @Test
     void tooManyMails() throws Exception {
         var anna = ownerWithMailbox(true);
-        jdbc.update("INSERT INTO core.mails (owner_user_id, message_id, received_at, raw, result) "
-                + "SELECT ?, 'bulk-' || g, now(), ''::bytea, 'NOT_RECOGNISED' FROM generate_series(1, 2001) g",
-                anna.user().id());
+        jdbc.update("INSERT INTO core.mails (owner_user_id, mailbox_id, message_id, received_at, raw, result) "
+                + "SELECT ?, ?, 'bulk-' || g, now(), ''::bytea, 'NOT_RECOGNISED' FROM generate_series(1, 2001) g",
+                anna.user().id(), anna.mailboxId());
         var admin = login(createUser(Role.ADMIN, true));
-        export(admin, Map.of("owners", List.of(anna.user().id()))).andExpect(status().isBadRequest())
+        export(admin, Map.of("mailboxes", List.of(anna.mailboxId()))).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(MailExportService.TOO_MANY));
     }
 
@@ -279,17 +287,50 @@ class MailExportTest extends IntegrationTest {
         var adminUser = createUser(Role.ADMIN, true);
         var admin = login(adminUser);
 
-        export(admin, Map.of("owners", List.of(anna.user().id()), "results", List.of("NOT_RECOGNISED")))
+        export(admin, Map.of("mailboxes", List.of(anna.mailboxId()), "results", List.of("NOT_RECOGNISED")))
                 .andExpect(status().isOk());
 
-        getWith("/api/mail/mailbox", anna.session())
-                .andExpect(jsonPath("$.lastExport.mailCount").value(2))
-                .andExpect(jsonPath("$.lastExport.adminName").value("Test " + adminUser.username()))
-                .andExpect(jsonPath("$.lastExport.at").exists());
+        getWith("/api/mail/mailboxes", anna.session())
+                .andExpect(jsonPath("$.mailboxes[0].settings.lastExport.mailCount").value(2))
+                .andExpect(jsonPath("$.mailboxes[0].settings.lastExport.adminName").value("Test " + adminUser.username()))
+                .andExpect(jsonPath("$.mailboxes[0].settings.lastExport.at").exists());
         var log = body(getWith("/api/admin/mail-export/log", admin));
         var entry = log.get(0);
         assertThat(entry.get("ownerUserId").asLong()).isEqualTo(anna.user().id());
+        assertThat(entry.get("mailboxName").asText()).isEqualTo("Vermittler");
         assertThat(entry.get("mailCount").asInt()).isEqualTo(2);
         assertThat(entry.get("filters").asText()).contains("NOT_RECOGNISED");
+    }
+
+    @Test
+    void consentAndLogBelongToOneMailbox() throws Exception {
+        var anna = ownerWithMailbox(true);
+        var other = new Owner(anna.user(), anna.session(), insertMailbox(anna.user(), "Rechnungen"));
+        mail(anna, "2026-11-03T09:00:00Z", "NOT_RECOGNISED", null, eml("A", "eins", "<buchung@agentur.example>"));
+        mail(other, "2026-11-04T09:00:00Z", "NOT_RECOGNISED", null, eml("B", "zwei", "<buchung@agentur.example>"));
+        var admin = login(createUser(Role.ADMIN, true));
+
+        var offered = getWith("/api/admin/mail-export/mailboxes", admin);
+        offered.andExpect(jsonPath("$[?(@.id == " + anna.mailboxId() + ")].name").value("Vermittler"))
+                .andExpect(jsonPath("$[?(@.id == " + other.mailboxId() + ")]").isEmpty());
+        export(admin, Map.of("mailboxes", List.of(other.mailboxId()))).andExpect(status().isNotFound());
+
+        var files = unzip(export(admin, Map.of("mailboxes", List.of(anna.mailboxId()))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray());
+        assertThat(files).hasSize(2);
+        assertThat(String.join("\n", files.values())).contains("eins").doesNotContain("zwei");
+        getWith("/api/mail/mailboxes", anna.session())
+                .andExpect(jsonPath("$.mailboxes[?(@.name == 'Vermittler')].settings.lastExport.mailCount").value(1))
+                .andExpect(jsonPath("$.mailboxes[?(@.name == 'Rechnungen')].settings.lastExport.mailCount").isEmpty());
+    }
+
+    @Test
+    void usersWithAShareCannotConsent() throws Exception {
+        var anna = ownerWithMailbox(false);
+        var bert = createUser(Role.USER, true);
+        postJson("/api/shares/mailbox/" + anna.mailboxId(), Map.of("userId", bert.id(), "role", "EDITOR"),
+                anna.session()).andExpect(status().isOk());
+        mvc.perform(put("/api/mail/mailboxes/" + anna.mailboxId() + "/export-consent").with(csrf()).session(login(bert))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"allowed\":true}")).andExpect(status().isForbidden());
     }
 }

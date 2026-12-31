@@ -56,6 +56,9 @@ export type BulkMailRun = (items: MailInboxItem[], action: (item: MailInboxItem)
 /** The inbox item as the core sends it (see core/mail/api.ts). */
 export interface MailInboxItem {
   id: number
+  mailboxId: number | null
+  /** Whether the user may process the mail; false for mailboxes shared for reading. */
+  canEdit: boolean
   handler: string | null
   result: string
   source: string | null

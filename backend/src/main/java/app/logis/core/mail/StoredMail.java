@@ -29,6 +29,10 @@ class StoredMail {
     @Column(name = "owner_user_id", nullable = false, updatable = false)
     private Long ownerUserId;
 
+    /** The mailbox that fetched the mail; empty once that mailbox was removed. */
+    @Column(name = "mailbox_id", updatable = false)
+    private Long mailboxId;
+
     @Column(name = "message_id", nullable = false, updatable = false)
     private String messageId;
 
@@ -81,8 +85,9 @@ class StoredMail {
     protected StoredMail() {
     }
 
-    StoredMail(Long ownerUserId, String messageId, Instant receivedAt, byte[] raw, Instant createdAt) {
+    StoredMail(Long ownerUserId, Long mailboxId, String messageId, Instant receivedAt, byte[] raw, Instant createdAt) {
         this.ownerUserId = ownerUserId;
+        this.mailboxId = mailboxId;
         this.messageId = messageId;
         this.receivedAt = receivedAt;
         this.raw = raw;
@@ -95,6 +100,10 @@ class StoredMail {
 
     Long getOwnerUserId() {
         return ownerUserId;
+    }
+
+    Long getMailboxId() {
+        return mailboxId;
     }
 
     Instant getReceivedAt() {

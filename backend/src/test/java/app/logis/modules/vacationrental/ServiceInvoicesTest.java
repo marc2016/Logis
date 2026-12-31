@@ -64,8 +64,7 @@ class ServiceInvoicesTest extends VacationRentalTest {
         var body = new HashMap<String, Object>(Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
                 "username", "anna", "password", "geheim", "folders", List.of("INBOX"), "useTls", false,
                 "cutoffDate", "2026-11-03", "enabled", true));
-        mvc.perform(put("/api/mail/mailbox").with(csrf()).session(anna.session()).contentType("application/json")
-                .content(json.writeValueAsString(body))).andExpect(status().isOk());
+        createMailbox(anna.session(), body);
     }
 
     @AfterEach

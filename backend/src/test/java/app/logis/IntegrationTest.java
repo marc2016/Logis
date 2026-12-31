@@ -139,6 +139,14 @@ public abstract class IntegrationTest {
         return session;
     }
 
+    /** Sets up a mailbox through the API and returns its ID; the name is „Postfach“ unless given. */
+    protected Long createMailbox(MockHttpSession session, Map<String, ?> settings) throws Exception {
+        var body = new java.util.HashMap<String, Object>(settings);
+        body.putIfAbsent("name", "Postfach");
+        var created = postJson("/api/mail/mailboxes", body, session).andExpect(status().isCreated()).andReturn();
+        return json.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+    }
+
     protected ResultActions getWith(String url, MockHttpSession session) throws Exception {
         return mvc.perform(get(url).session(session));
     }

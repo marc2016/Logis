@@ -14,6 +14,7 @@ test('fetch older mails with a quick range, see the result and filter open mails
   )
 
   await page.goto('/posteingang')
+  await page.getByRole('button', { name: 'Ältere Mails', exact: true }).click()
   await page.getByRole('radio', { name: '1 Jahr' }).click()
   await page.getByRole('button', { name: 'Ältere Mails abrufen' }).click()
   await expect(page.getByText('Abruf abgeschlossen: 2 neue Mails')).toBeVisible({ timeout: 30_000 })

@@ -13,14 +13,14 @@ import { Badge } from '@/components/ui/badge'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { InboxDialog } from './InboxDialog'
-import { MailboxCard } from './MailboxCard'
+import { MailboxesCard } from './MailboxesCard'
 import { InboxFilters, type Option } from './InboxFilters'
-import { DEFAULT_SORT, filterInbox, parseSort, senderOf, sortInbox, type InboxFilter } from './inboxFilter'
-import { useInbox, useInvalidateAfterMail, useMailbox, type InboxItem } from './api'
+import { DEFAULT_SORT, filterInbox, mailboxLabel, mailboxValue, parseSort, senderOf, sortInbox, type InboxFilter } from './inboxFilter'
+import { useInbox, useInvalidateAfterMail, useMailboxes, type InboxItem } from './api'
 import { useMailLabels } from './labels'
 
 /** URL parameter of each filter. */
-const PARAM: Record<keyof InboxFilter, string> = { result: 'ergebnis', kind: 'art', sender: 'absender', from: 'von', to: 'bis', q: 'q' }
+const PARAM: Record<keyof InboxFilter, string> = { mailbox: 'postfach', result: 'ergebnis', kind: 'art', sender: 'absender', from: 'von', to: 'bis', q: 'q' }
 
 /** Distinct options sorted by label. */
 function options(items: Option[]): Option[] {
@@ -31,10 +31,17 @@ function options(items: Option[]): Option[] {
 const dateTime = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' })
 const column = createColumnHelper<InboxItem>()
 
+/** Bulk actions skip mails the user may only read. */
+function requireEdit(m: InboxItem) {
+  if (!m.canEdit) throw new SkipError('Dafür fehlt die Berechtigung auf dem Postfach')
+}
+
 function useColumns() {
   const labels = useMailLabels()
   return [
   column.accessor('receivedAt', { header: 'Eingang', cell: (c) => dateTime.format(new Date(c.getValue())), meta: { label: 'Eingang', sortable: true } }),
+  // Too narrow on phones: there the filter and the opened mail name the mailbox.
+  column.accessor('mailboxName', { header: 'Postfach', cell: (c) => mailboxLabel(c.row.original), meta: { label: 'Postfach', sortable: true, className: 'hidden whitespace-normal break-words sm:table-cell' } }),
   column.accessor('source', {
     header: 'Absender',
     cell: (c) => c.getValue() ?? c.row.original.sender ?? '–',
@@ -55,9 +62,9 @@ function useColumns() {
   ]
 }
 
-/** Mailbox settings and the mails fetched from it, with what the handling part of Logis did. */
+/** The user's own and shared mailboxes and the mails fetched from them, with what the handling part of Logis did. */
 export function PosteingangPage() {
-  const { data: mailbox } = useMailbox()
+  const { data: mailboxes } = useMailboxes()
   const { data: inbox = [], isLoading } = useInbox()
   const [open, setOpen] = useState<InboxItem | null>(null)
   const columns = useColumns()
@@ -65,6 +72,7 @@ export function PosteingangPage() {
   const { modules } = useActiveModules()
   const [params, setParams] = useSearchParams()
   const filter: InboxFilter = {
+    mailbox: params.get('postfach') ?? '',
     result: params.get('ergebnis') ?? '',
     kind: params.get('art') ?? '',
     sender: params.get('absender') ?? '',
@@ -79,6 +87,10 @@ export function PosteingangPage() {
   const invalidate = useInvalidateAfterMail()
   const bulk = useBulk(selection, invalidate)
   const selected = visible.filter((m) => selection.isSelected(String(m.id)))
+  // Mails of mailboxes shared for reading can be looked at only.
+  const editable = inbox.some((m) => m.canEdit)
+  const sharedIds = new Set(mailboxes?.mailboxes.filter((m) => m.shared).map((m) => m.id))
+  const forAll = selected.some((m) => m.mailboxId != null && sharedIds.has(m.mailboxId))
   const mailId = (m: { id: number }) => String(m.id)
 
   function update(changes: Record<string, string>) {
@@ -90,10 +102,11 @@ export function PosteingangPage() {
 
   return (
     <>
-      <PageHeader title="Posteingang" description="Mails aus deinem Postfach, automatisch gelesen und an die passenden Bereiche übergeben." />
-      {mailbox && <MailboxCard key={String(mailbox.configured)} mailbox={mailbox} />}
+      <PageHeader title="Posteingang" description="Mails aus deinen und mit dir geteilten Postfächern, automatisch gelesen und an die passenden Bereiche übergeben." />
+      {mailboxes && <MailboxesCard data={mailboxes} />}
       <InboxFilters
         filter={filter}
+        mailboxes={options(inbox.map((m) => ({ value: mailboxValue(m), label: mailboxLabel(m) })))}
         results={options(inbox.map((m) => ({ value: m.result, label: labels.result(m.result) })))}
         kinds={options(inbox.filter((m) => m.kind).map((m) => ({ value: m.kind!, label: labels.kind(m.kind) })))}
         senders={options(inbox.map((m) => ({ value: senderOf(m), label: senderOf(m) })))}
@@ -114,7 +127,7 @@ export function PosteingangPage() {
         rowLabel={(m) => `Mail ${m.subject ?? ''}`}
         isLoading={isLoading}
         emptyText={inbox.length > 0 ? 'Keine Mails zu diesen Filtern.' : 'Noch keine Mails abgerufen.'}
-        selection={selection}
+        selection={editable ? selection : undefined}
       />
       <BulkActionBar selection={selection} busy={bulk.busy}>
         {modules.map((m) => {
@@ -130,6 +143,7 @@ export function PosteingangPage() {
           disabled={bulk.busy}
           onClick={() =>
             bulk.run(selected, mailId, (m) => {
+              requireEdit(m)
               if (!m.retryable) throw new SkipError('Die Mail kann nicht erneut verarbeitet werden')
               return api(`${base(m)}/retry`, { method: 'POST' })
             }, 'erneut verarbeitet')
@@ -137,18 +151,18 @@ export function PosteingangPage() {
         >
           Erneut verarbeiten
         </Button>
-        <Button size="sm" variant="outline" disabled={bulk.busy} onClick={() => bulk.run(selected, mailId, (m) => api(`${base(m)}/ignore`, { method: 'POST' }), 'ignoriert')}>
+        <Button size="sm" variant="outline" disabled={bulk.busy} onClick={() => bulk.run(selected, mailId, (m) => (requireEdit(m), api(`${base(m)}/ignore`, { method: 'POST' })), 'ignoriert')}>
           Ignorieren
         </Button>
         <ConfirmButton
-          question={`${selection.ids.size} ${selection.ids.size === 1 ? 'Eintrag' : 'Einträge'} löschen?`}
+          question={`${selection.ids.size} ${selection.ids.size === 1 ? 'Eintrag' : 'Einträge'} ${forAll ? 'für alle, die das Postfach sehen, ' : ''}löschen?`}
           disabled={bulk.busy}
-          onConfirm={() => bulk.run(selected, mailId, (m) => api(base(m), { method: 'DELETE' }), 'gelöscht')}
+          onConfirm={() => bulk.run(selected, mailId, (m) => (requireEdit(m), api(base(m), { method: 'DELETE' })), 'gelöscht')}
         >
           Löschen
         </ConfirmButton>
       </BulkActionBar>
-      {open && <InboxDialog item={open} onClose={() => setOpen(null)} />}
+      {open && <InboxDialog item={open} shared={open.mailboxId != null && sharedIds.has(open.mailboxId)} onClose={() => setOpen(null)} />}
     </>
   )
 }

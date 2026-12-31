@@ -57,6 +57,11 @@ class SharingChildTypeTest extends IntegrationTest {
                 public Set<ShareRole> allowedRoles() {
                     return Set.of(ShareRole.VIEWER, ShareRole.EDITOR);
                 }
+
+                @Override
+                public String roleNotAllowed() {
+                    return "Nur Lesen und Bearbeiten";
+                }
             };
         }
     }
@@ -176,7 +181,7 @@ class SharingChildTypeTest extends IntegrationTest {
 
         assertThatThrownBy(() -> sharing.invite(PART, accountId * 1000 + 1, owner.id(), carla.id(), ShareRole.OWNER))
                 .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_REQUEST)
-                .hasMessage("Für Einheiten gibt es nur die Rollen Lesen und Bearbeiten");
+                .hasMessage("Nur Lesen und Bearbeiten");
     }
 
     @Test

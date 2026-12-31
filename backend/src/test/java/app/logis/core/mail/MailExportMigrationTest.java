@@ -33,7 +33,7 @@ class MailExportMigrationTest {
                     + "VALUES (?, 'imap.example.org', 993, 'erika@example.org', 'enc', DATE '2026-11-01')", userId);
             var before = db.queryForMap("SELECT * FROM core.mailboxes");
 
-            config.target("latest").load().migrate();
+            config.target("20261220.0600").load().migrate();
 
             var after = db.queryForMap("SELECT * FROM core.mailboxes");
             assertThat(after.remove("admin_export_allowed")).isEqualTo(false);

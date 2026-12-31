@@ -1,15 +1,14 @@
 package app.logis.core.mail;
 
-import app.logis.core.web.ApiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Public API for handlers: look at an own mail, process waiting mails again, mark mails of a record. */
+/** Public API for handlers: look at a mail, process waiting mails again, mark mails of a record. */
 @Service
 public class Mails {
 
     /** What a handler may know about a stored mail. */
-    public record MailSummary(Long id, String handler, String result, String source, String subjectName) {
+    public record MailSummary(Long id, Long ownerUserId, String handler, String result, String source, String subjectName) {
     }
 
     private final StoredMailRepository mails;
@@ -20,27 +19,32 @@ public class Mails {
         this.service = service;
     }
 
-    /** Fetches new mails of the user's mailbox now, synchronously. */
+    /** Fetches new mails of the user's own mailboxes now, synchronously. */
     public void pollNow(Long ownerUserId) {
-        service.poll(ownerUserId);
+        service.ownMailboxes(ownerUserId).forEach(service::poll);
     }
 
-    /** Fetches the user's mails from a date once, synchronously. */
+    /** Fetches the mails of the user's own mailboxes from a date once, synchronously. */
     public void fetchOlder(Long ownerUserId, java.time.LocalDate from) {
-        service.fetchOlder(ownerUserId, from);
+        service.ownMailboxes(ownerUserId).forEach(mailboxId -> service.fetchOlder(mailboxId, from));
     }
 
-    /** A mail of the user; 404 for anyone else's or a deleted one. */
+    /** A mail the user may work with; 404 for one they cannot see or a deleted one, 403 if they may only read it. */
     @Transactional(readOnly = true)
-    public MailSummary get(Long ownerUserId, Long mailId) {
-        var m = mails.findOwn(mailId, ownerUserId).orElseThrow(() -> ApiException.notFound(MailService.NOT_FOUND));
-        return new MailSummary(m.getId(), m.getHandler(), m.getResult(), m.getSource(), m.getSubjectName());
+    public MailSummary getEditable(Long userId, Long mailId) {
+        var m = service.editable(userId, mailId);
+        return new MailSummary(m.getId(), m.getOwnerUserId(), m.getHandler(), m.getResult(), m.getSource(), m.getSubjectName());
     }
 
-    /** Processes the owner's mails of this handler, result, source and subject again, e.g. after a mapping. */
-    public void reprocessWaiting(Long ownerUserId, String handler, String result, String source, String subjectName) {
+    /**
+     * Processes the owner's mails of this handler, result, source and subject again, e.g. after a mapping; only those
+     * the acting user may work with.
+     */
+    public void reprocessWaiting(Long userId, Long ownerUserId, String handler, String result, String source, String subjectName) {
         for (var mail : mails.findWaiting(ownerUserId, handler, result, source, subjectName)) {
-            service.handle(mail);
+            if (service.canEdit(userId, mail)) {
+                service.handle(mail);
+            }
         }
     }
 

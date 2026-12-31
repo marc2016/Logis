@@ -46,19 +46,9 @@ class MailImportTest extends VacationRentalTest {
         mailUser = greenMail.setUser("anna@example.org", "anna", "geheim");
         anna = actor();
         unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();
-        saveMailbox(anna, "geheim").andExpect(status().isOk());
-    }
-
-    private org.springframework.test.web.servlet.ResultActions saveMailbox(Actor actor, String password)
-            throws Exception {
-        var body = new HashMap<String, Object>(Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
-                "username", "anna", "folders", List.of("INBOX"), "useTls", false, "cutoffDate", "2026-11-01",
+        createMailbox(anna.session(), Map.of("host", "localhost", "port", greenMail.getImap().getPort(), "username", "anna",
+                "password", "geheim", "folders", List.of("INBOX"), "useTls", false, "cutoffDate", "2026-11-01",
                 "enabled", true));
-        if (password != null) {
-            body.put("password", password);
-        }
-        return mvc.perform(put("/api/mail/mailbox").with(csrf()).session(actor.session())
-                .contentType("application/json").content(json.writeValueAsString(body)));
     }
 
     private void deliver(String name, String receivedAt) throws Exception {
@@ -146,7 +136,7 @@ class MailImportTest extends VacationRentalTest {
         for (var m : messages) {
             assertThat(m.getFlags().contains(Flags.Flag.SEEN)).isFalse();
         }
-        getWith("/api/mail/mailbox", anna.session()).andExpect(jsonPath("$.lastPollAt").exists());
+        getWith("/api/mail/mailboxes", anna.session()).andExpect(jsonPath("$.mailboxes[0].lastPollAt").exists());
     }
 
     @Test
@@ -708,5 +698,90 @@ class MailImportTest extends VacationRentalTest {
         assertThat(inboxItem(anna, "Fwd: Stornierung").get("result")).isEqualTo("CHANGE_PROPOSED");
         getWith("/api/vacationrental/bookings/" + bookingId, anna.session())
                 .andExpect(jsonPath("$.proposal.type").value("CANCELLATION"));
+    }
+
+    private Long shareMailbox(Actor other, String role) throws Exception {
+        var mailboxId = jdbc.queryForObject("SELECT id FROM core.mailboxes WHERE owner_user_id = ?", Long.class,
+                anna.id());
+        postJson("/api/shares/mailbox/" + mailboxId, Map.of("userId", other.id(), "role", role), anna.session())
+                .andExpect(status().isOk());
+        return mailboxId;
+    }
+
+    @Test
+    void aSharedMailboxGivesNoRightsOnItsBookings() throws Exception {
+        deliver("fewo-confirmation-adults.eml", "2026-11-06T11:15:00Z");
+        imports.pollNow(anna.id());
+        assign("Neue Buchung");
+        var bert = actor();
+        shareMailbox(bert, "VIEWER");
+
+        var item = inboxItem(bert, "Neue Buchung");
+        assertThat(item.get("result")).isEqualTo("BOOKING_CREATED");
+        assertThat(item.get("linkId")).isNull();
+        assertThat(item.get("linkType")).isNull();
+        var bookingId = ((Number) inboxItem(anna, "Neue Buchung").get("linkId")).longValue();
+        getWith("/api/vacationrental/bookings/" + bookingId, bert.session()).andExpect(status().isNotFound());
+
+        // With a share on the unit the link appears.
+        postJson("/api/shares/unit/" + unit, Map.of("userId", bert.id(), "role", "VIEWER"), anna.session())
+                .andExpect(status().isOk());
+        assertThat(((Number) inboxItem(bert, "Neue Buchung").get("linkId")).longValue()).isEqualTo(bookingId);
+    }
+
+    @Test
+    void anEditorAssignsAUnitBothMayEditAndTheMailIsProcessedForTheOwner() throws Exception {
+        deliver("fewo-confirmation-adults.eml", "2026-11-06T11:15:00Z");
+        imports.pollNow(anna.id());
+        var bert = actor();
+        var carla = actor();
+        var id = ((Number) inboxItem(anna, "Neue Buchung").get("id")).longValue();
+        var assign = "/api/vacationrental/mail/" + id + "/assign";
+        var offered = "/api/vacationrental/mail/assignable-units?mailIds=" + id;
+        postJson(assign, Map.of("unitId", unit), bert.session()).andExpect(status().isNotFound());
+        shareMailbox(carla, "VIEWER");
+        shareMailbox(bert, "EDITOR");
+        postJson(assign, Map.of("unitId", unit), carla.session()).andExpect(status().isForbidden());
+        getWith(offered, carla.session()).andExpect(status().isForbidden());
+
+        // Bert may work with the mail but not with Anna's unit, and Anna not with Bert's.
+        postJson(assign, Map.of("unitId", unit), bert.session()).andExpect(status().isNotFound());
+        var own = unitIds(singleUnitProperty(bert, "Haus Fremd")).getFirst();
+        postJson(assign, Map.of("unitId", own), bert.session()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(BookingMailController.OWNER_MAY_NOT_EDIT));
+        getWith(offered, bert.session()).andExpect(jsonPath("$", hasSize(0)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vacationrental.unit_mappings WHERE owner_user_id IN (?, ?)",
+                Integer.class, anna.id(), bert.id())).isZero();
+
+        postJson("/api/shares/unit/" + unit, Map.of("userId", bert.id(), "role", "EDITOR"), anna.session())
+                .andExpect(status().isOk());
+        getWith(offered, bert.session()).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0]").value(unit));
+        postJson(assign, Map.of("unitId", unit), bert.session()).andExpect(status().isNoContent());
+        assertThat(inboxItem(anna, "Neue Buchung").get("result")).isEqualTo("BOOKING_CREATED");
+        assertThat(jdbc.queryForObject("SELECT owner_user_id FROM vacationrental.unit_mappings WHERE unit_id = ?",
+                Long.class, unit)).isEqualTo(anna.id());
+    }
+
+    @Test
+    void assigningLeavesMailsInMailboxesThatAreNotSharedAlone() throws Exception {
+        deliver("fewo-confirmation-adults.eml", "2026-11-06T11:15:00Z");
+        imports.pollNow(anna.id());
+        var bert = actor();
+        shareMailbox(bert, "EDITOR");
+        postJson("/api/shares/unit/" + unit, Map.of("userId", bert.id(), "role", "EDITOR"), anna.session())
+                .andExpect(status().isOk());
+        // The same waiting mail in a mailbox only Anna sees (here one that was removed).
+        var hidden = jdbc.queryForObject("INSERT INTO core.mails (owner_user_id, message_id, received_at, raw, result, "
+                + "handler, source, subject_name, subject) SELECT owner_user_id, 'verborgen', received_at, raw, result, "
+                + "handler, source, subject_name, 'Verborgen' FROM core.mails WHERE owner_user_id = ? RETURNING id",
+                Long.class, anna.id());
+
+        var id = ((Number) inboxItem(bert, "Neue Buchung").get("id")).longValue();
+        postJson("/api/vacationrental/mail/" + id + "/assign", Map.of("unitId", unit), bert.session())
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT result FROM core.mails WHERE id = ?", String.class, id))
+                .isEqualTo("BOOKING_CREATED");
+        assertThat(jdbc.queryForObject("SELECT result FROM core.mails WHERE id = ?", String.class, hidden))
+                .isEqualTo("UNASSIGNED_UNIT");
     }
 }

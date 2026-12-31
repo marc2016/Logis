@@ -25,6 +25,8 @@ import { useActiveModules } from '@/app/useActiveModules'
 import { coreResultLabel } from '@/core/mail/api'
 
 export interface ExportMailbox {
+  id: number
+  name: string
   ownerUserId: number
   username: string
   displayName: string
@@ -36,6 +38,8 @@ export interface ExportLogEntry {
   adminName: string
   ownerUserId: number
   ownerName: string
+  /** Null for exports from before a user could have several mailboxes. */
+  mailboxName: string | null
   mailCount: number
   filters: string
 }
@@ -44,7 +48,7 @@ export const WARNING = 'Pseudonymisiert nach bestem Bemühen. Nicht erkannte Nam
 
 const keys = {
   mailboxes: ['admin-mail-export', 'mailboxes'] as const,
-  agencies: (owners: number[]) => ['admin-mail-export', 'agencies', owners] as const,
+  agencies: (mailboxIds: number[]) => ['admin-mail-export', 'agencies', mailboxIds] as const,
   log: ['admin-mail-export', 'log'] as const,
 }
 
@@ -88,11 +92,11 @@ export function MailExportPage() {
 
   // All consenting mailboxes are chosen until the admin changes it.
   const [chosen, setChosen] = useState<number[] | null>(null)
-  const owners = chosen ?? (mailboxes ?? []).map((m) => m.ownerUserId)
+  const mailboxIds = chosen ?? (mailboxes ?? []).map((m) => m.id)
   const { data: agencies = [] } = useQuery({
-    queryKey: keys.agencies(owners),
-    queryFn: () => api<string[]>(`/api/admin/mail-export/agencies?${owners.map((o) => `owners=${o}`).join('&')}`),
-    enabled: owners.length > 0,
+    queryKey: keys.agencies(mailboxIds),
+    queryFn: () => api<string[]>(`/api/admin/mail-export/agencies?${mailboxIds.map((id) => `mailboxes=${id}`).join('&')}`),
+    enabled: mailboxIds.length > 0,
   })
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -103,7 +107,7 @@ export function MailExportPage() {
 
   const download = useMutation({
     mutationFn: () =>
-      apiDownload('/api/admin/mail-export', { owners, from: from || null, to: to || null, results, sources }),
+      apiDownload('/api/admin/mail-export', { mailboxes: mailboxIds, from: from || null, to: to || null, results, sources }),
     onSuccess: ({ blob, filename }) => {
       saveBlob(blob, filename ?? 'logis-mails.zip')
       toast.success('Export heruntergeladen.')
@@ -135,13 +139,13 @@ export function MailExportPage() {
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-medium">Postfächer</legend>
                   {(mailboxes ?? []).map((m) => (
-                    <label key={m.ownerUserId} className="flex items-center gap-2 text-sm">
+                    <label key={m.id} className="flex items-center gap-2 text-sm">
                       <Checkbox
-                        checked={owners.includes(m.ownerUserId)}
-                        onCheckedChange={(on) => setChosen(toggle(owners, m.ownerUserId, on === true))}
-                        aria-label={`Postfach von ${m.displayName}`}
+                        checked={mailboxIds.includes(m.id)}
+                        onCheckedChange={(on) => setChosen(toggle(mailboxIds, m.id, on === true))}
+                        aria-label={`Postfach ${m.name} von ${m.displayName}`}
                       />
-                      {m.displayName} <span className="text-muted-foreground">({m.username})</span>
+                      {m.name} · {m.displayName} <span className="text-muted-foreground">({m.username})</span>
                     </label>
                   ))}
                 </fieldset>
@@ -191,7 +195,7 @@ export function MailExportPage() {
                 )}
                 <FormError message={error} />
                 <Button
-                  disabled={owners.length === 0}
+                  disabled={mailboxIds.length === 0}
                   onClick={() => {
                     setError(null)
                     setConfirming(true)
@@ -229,7 +233,7 @@ export function MailExportPage() {
                     {log.map((e) => (
                       <TableRow key={e.id}>
                         <TableCell>{dateTime.format(new Date(e.at))}</TableCell>
-                        <TableCell>{e.ownerName}</TableCell>
+                        <TableCell>{e.mailboxName ? `${e.mailboxName} · ${e.ownerName}` : e.ownerName}</TableCell>
                         <TableCell className="text-right">{e.mailCount}</TableCell>
                         <TableCell>{describeFilters(e.filters, resultLabel)}</TableCell>
                         <TableCell>{e.adminName}</TableCell>

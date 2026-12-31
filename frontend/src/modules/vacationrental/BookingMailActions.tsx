@@ -8,9 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { MailInboxItem } from '@/app/types'
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
-import { unitLabel, useRentalUnits } from './api'
+import { unitLabel } from './api'
 import { bookingPath, statementPath } from './BookingPage.paths'
 import { INVOICE_LINK, invoicePath } from './invoices'
+import { useAssignableUnits } from './useAssignableUnits'
 
 /** Link type of mails that created or found a statement (spec booking-mails, „Statement mails“). */
 const STATEMENT_LINK = 'vacationrental.statement'
@@ -18,8 +19,8 @@ const STATEMENT_LINK = 'vacationrental.statement'
 /** Inbox actions for booking mails: assign the agency's property name to a unit, open the booking or statement. */
 export function BookingMailActions({ item, onDone }: { item: MailInboxItem; onDone: () => void }) {
   const navigate = useNavigate()
-  const { data: units = [] } = useRentalUnits()
-  const editable = units.filter((u) => !u.archived && u.myRole !== 'VIEWER')
+  const waiting = item.canEdit && item.result === 'UNASSIGNED_UNIT' && item.subjectName != null
+  const assignable = useAssignableUnits(waiting ? [item] : [])
   const [unitId, setUnitId] = useState('')
   const assign = useMutation({
     mutationFn: () => api(`/api/vacationrental/mail/${item.id}/assign`, { method: 'POST', json: { unitId: Number(unitId) } }),
@@ -32,7 +33,7 @@ export function BookingMailActions({ item, onDone }: { item: MailInboxItem; onDo
 
   return (
     <>
-      {item.result === 'UNASSIGNED_UNIT' && item.subjectName && (
+      {waiting && (
         <div className="space-y-2 rounded-md border p-3">
           <Label htmlFor="ib-unit">
             Einheit für „{item.subjectName}“ ({item.source})
@@ -43,7 +44,7 @@ export function BookingMailActions({ item, onDone }: { item: MailInboxItem; onDo
                 <SelectValue placeholder="Einheit wählen" />
               </SelectTrigger>
               <SelectContent>
-                {editable.map((u) => (
+                {assignable.map((u) => (
                   <SelectItem key={u.id} value={String(u.id)}>
                     {unitLabel(u)}
                   </SelectItem>

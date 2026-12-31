@@ -28,7 +28,6 @@ public class SharingService {
 
     static final String NOT_FOUND = "Nicht gefunden";
     static final String LAST_OWNER = "Es muss mindestens einen Benutzer mit Vollzugriff geben";
-    static final String ROLE_NOT_ALLOWED = "Für Einheiten gibt es nur die Rollen Lesen und Bearbeiten";
 
     private final ObjectShareRepository shares;
     private final UserRepository users;
@@ -202,7 +201,7 @@ public class SharingService {
     private void requireAllowed(String type, ShareRole role) {
         var registered = types.get(type);
         if (registered != null && !registered.allowedRoles().contains(role)) {
-            throw ApiException.badRequest(ROLE_NOT_ALLOWED);
+            throw ApiException.badRequest(registered.roleNotAllowed());
         }
     }
 

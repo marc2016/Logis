@@ -11,6 +11,8 @@ test('import a booking from a forwarded agency mail and confirm it', async ({ pa
   await deliver(address, fewoConfirmation({ to: address, object: home.name, ref, arrival, departure, guest: 'Lena Testgast' }))
 
   await page.goto('/posteingang')
+  await page.getByRole('button', { name: 'Postfach hinzufügen' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Vermittler')
   await page.getByLabel('IMAP-Server').fill(IMAP_HOST)
   await page.getByLabel('Port').fill(String(IMAP_PORT))
   await page.getByLabel('Benutzername').fill(address)

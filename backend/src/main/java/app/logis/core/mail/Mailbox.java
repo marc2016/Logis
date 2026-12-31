@@ -5,6 +5,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderBy;
@@ -21,14 +23,23 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** One IMAP mailbox per user; the password is stored encrypted. */
+/** An IMAP mailbox of a user, who can share it with others; the password is stored encrypted. */
 @Entity
 @Table(name = "mailboxes", schema = "core")
 class Mailbox {
 
+    static final String SHARE_TYPE = "mailbox";
+
     @Id
-    @Column(name = "owner_user_id")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /** Who set the mailbox up; its mails are processed with their rights. */
+    @Column(name = "owner_user_id", nullable = false, updatable = false)
     private Long ownerUserId;
+
+    @Column(nullable = false)
+    private String name;
 
     @Column(nullable = false)
     private String host;
@@ -44,7 +55,7 @@ class Mailbox {
 
     /** The folders Logis fetches, each with its own time of the last poll. */
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "mailbox_folders", schema = "core", joinColumns = @JoinColumn(name = "owner_user_id"))
+    @CollectionTable(name = "mailbox_folders", schema = "core", joinColumns = @JoinColumn(name = "mailbox_id"))
     @OrderBy("name")
     private List<MailboxFolder> folders = new ArrayList<>();
 
@@ -79,6 +90,14 @@ class Mailbox {
 
     Mailbox(Long ownerUserId) {
         this.ownerUserId = ownerUserId;
+    }
+
+    Long getId() {
+        return id;
+    }
+
+    String getName() {
+        return name;
     }
 
     Long getOwnerUserId() {
@@ -144,9 +163,10 @@ class Mailbox {
         return lastError;
     }
 
-    void apply(String host, int port, String username, String passwordEnc, Collection<String> folders,
+    void apply(String name, String host, int port, String username, String passwordEnc, Collection<String> folders,
             boolean useTls, LocalDate cutoffDate, boolean enabled) {
         choose(folders, sameAccount(host, username));
+        this.name = name;
         this.host = host;
         this.port = port;
         this.username = username;

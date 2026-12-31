@@ -12,6 +12,7 @@ test('tick a subfolder of the mail account and fetch its mails', async ({ page, 
   await connectMailbox(api, address)
 
   await page.goto('/posteingang')
+  await page.getByRole('button', { name: 'Einstellungen', exact: true }).click()
   const folders = page.getByRole('group', { name: 'Ordner' })
   await expect(folders.getByRole('checkbox')).toHaveCount(1)
   await expect(folders.getByRole('checkbox', { name: 'INBOX' })).toBeChecked()
@@ -28,6 +29,7 @@ test('tick a subfolder of the mail account and fetch its mails', async ({ page, 
 
   // The choice is shown again without loading the list.
   await page.reload()
+  await page.getByRole('button', { name: 'Einstellungen', exact: true }).click()
   await expect(folders.getByRole('checkbox', { name: 'INBOX' })).toBeChecked()
   await expect(subfolder).toBeChecked()
 })

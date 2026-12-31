@@ -33,8 +33,8 @@ class AdminMailExportController {
         this.clock = clock;
     }
 
-    record LogEntry(Long id, Instant at, String adminName, Long ownerUserId, String ownerName, int mailCount,
-            String filters) {
+    record LogEntry(Long id, Instant at, String adminName, Long ownerUserId, String ownerName, String mailboxName,
+            int mailCount, String filters) {
     }
 
     @GetMapping("/mailboxes")
@@ -43,8 +43,8 @@ class AdminMailExportController {
     }
 
     @GetMapping("/agencies")
-    List<String> agencies(@RequestParam(required = false) List<Long> owners) {
-        return exports.agencies(owners == null ? List.of() : owners);
+    List<String> agencies(@RequestParam(required = false) List<Long> mailboxes) {
+        return exports.agencies(mailboxes == null ? List.of() : mailboxes);
     }
 
     /** The ZIP; consent and size are checked before the response starts. */
@@ -62,6 +62,6 @@ class AdminMailExportController {
     @GetMapping("/log")
     List<LogEntry> log() {
         return exports.log().stream().map(e -> new LogEntry(e.id(), e.at(), e.adminName(), e.ownerUserId(),
-                e.ownerName(), e.mailCount(), e.filters())).toList();
+                e.ownerName(), e.mailboxName(), e.mailCount(), e.filters())).toList();
     }
 }

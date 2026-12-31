@@ -43,6 +43,8 @@ class MailExportValuesTest extends VacationRentalTest {
     /** AI is "enabled" with a stub, so that a call would be seen. */
     @MockitoBean
     AiExtractor ai;
+    private Long mailboxId;
+
     @Autowired
     app.logis.core.mail.Mails imports;
     @Autowired
@@ -57,11 +59,10 @@ class MailExportValuesTest extends VacationRentalTest {
         mailUser = greenMail.setUser("anna@example.org", "anna", "geheim");
         anna = actor();
         unit = unitIds(singleUnitProperty(anna, "Haus Waldeck")).getFirst();
-        mvc.perform(put("/api/mail/mailbox").with(csrf()).session(anna.session()).contentType("application/json")
-                .content(json.writeValueAsString(Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
-                        "username", "anna", "password", "geheim", "folders", List.of("INBOX"), "useTls", false,
-                        "cutoffDate", "2026-11-01", "enabled", true)))).andExpect(status().isOk());
-        mvc.perform(put("/api/mail/mailbox/export-consent").with(csrf()).session(anna.session())
+        mailboxId = createMailbox(anna.session(), Map.of("host", "localhost", "port", greenMail.getImap().getPort(),
+                "username", "anna", "password", "geheim", "folders", List.of("INBOX"), "useTls", false,
+                "cutoffDate", "2026-11-01", "enabled", true));
+        mvc.perform(put("/api/mail/mailboxes/" + mailboxId + "/export-consent").with(csrf()).session(anna.session())
                 .contentType("application/json").content("{\"allowed\":true}")).andExpect(status().isOk());
     }
 
@@ -84,7 +85,7 @@ class MailExportValuesTest extends VacationRentalTest {
 
     private Map<String, byte[]> export() throws Exception {
         var admin = login(createUser(Role.ADMIN, true));
-        var zip = postJson("/api/admin/mail-export", Map.of("owners", List.of(anna.id())), admin)
+        var zip = postJson("/api/admin/mail-export", Map.of("mailboxes", List.of(mailboxId)), admin)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         var files = new LinkedHashMap<String, byte[]>();
         try (var in = new ZipInputStream(new ByteArrayInputStream(zip))) {

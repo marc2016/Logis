@@ -192,9 +192,10 @@ ${base64}
 }
 
 /** Sets up the user's mailbox on the test mail server; `address` is the mailbox user, the cut-off date defaults to today. */
-export async function connectMailbox(api: APIRequestContext, address: string, cutoffDate?: string) {
+export async function connectMailbox(api: APIRequestContext, address: string, cutoffDate?: string, name = 'Vermittler') {
   const today = cutoffDate ?? new Date().toISOString().slice(0, 10)
-  await call(api, 'PUT', '/api/mail/mailbox', {
+  return call<{ id: number }>(api, 'POST', '/api/mail/mailboxes', {
+    name,
     host: IMAP_HOST,
     port: IMAP_PORT,
     username: address,
@@ -213,16 +214,19 @@ export interface InboxMail {
   linkId: number | null
 }
 
-/** Fetches the mailbox and waits until `count` mails matching `subject` are processed. */
+/** Fetches all mailboxes the user may fetch and waits until `count` mails matching `subject` are processed. */
 export async function fetchMails(api: APIRequestContext, subject: RegExp, count: number) {
-  // Only one fetch runs per mailbox: wait if the regular poll is running.
-  for (let i = 0; ; i++) {
-    try {
-      await call(api, 'POST', '/api/mail/mailbox/poll')
-      break
-    } catch (e) {
-      if (i >= 20 || !String(e).includes(': 409 ')) throw e
-      await new Promise((r) => setTimeout(r, 500))
+  const { mailboxes } = await call<{ mailboxes: { id: number; role: string }[] }>(api, 'GET', '/api/mail/mailboxes')
+  for (const { id } of mailboxes.filter((m) => m.role !== 'VIEWER')) {
+    // Only one fetch runs per mailbox: wait if the regular poll is running.
+    for (let i = 0; ; i++) {
+      try {
+        await call(api, 'POST', `/api/mail/mailboxes/${id}/poll`)
+        break
+      } catch (e) {
+        if (i >= 20 || !String(e).includes(': 409 ')) throw e
+        await new Promise((r) => setTimeout(r, 500))
+      }
     }
   }
   for (let i = 0; i < 60; i++) {

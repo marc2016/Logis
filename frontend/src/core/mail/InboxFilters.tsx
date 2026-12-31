@@ -16,6 +16,7 @@ export interface Option {
 
 interface Props {
   filter: InboxFilter
+  mailboxes: Option[]
   results: Option[]
   kinds: Option[]
   senders: Option[]
@@ -55,7 +56,7 @@ function FilterSelect({ id, label, value, options, onChange, extra }: {
 }
 
 /** Filters of the inbox; the values live in the URL of the page. */
-export function InboxFilters({ filter, results, kinds, senders, onChange, onReset }: Props) {
+export function InboxFilters({ filter, mailboxes, results, kinds, senders, onChange, onReset }: Props) {
   const active = Object.values(filter).some(Boolean)
   return (
     <div className="mb-4 space-y-3">
@@ -76,6 +77,7 @@ export function InboxFilters({ filter, results, kinds, senders, onChange, onRese
         )}
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+        <FilterSelect id="flt-mailbox" label="Postfach" value={filter.mailbox} options={mailboxes} onChange={(mailbox) => onChange({ mailbox })} />
         <FilterSelect
           id="flt-result"
           label="Ergebnis"

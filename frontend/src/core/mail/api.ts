@@ -1,22 +1,39 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ShareRole } from '@/core/ledger/api'
 import { api } from '@/lib/api'
 
-export interface MailboxSettings {
-  configured: boolean
-  host: string | null
-  port: number | null
-  username: string | null
-  hasPassword: boolean
-  folders: string[] | null
-  useTls: boolean | null
-  cutoffDate: string | null
-  enabled: boolean | null
+/** A mailbox of the user or one shared with them. */
+export interface Mailbox {
+  id: number
+  name: string
+  role: ShareRole
+  /** Display name of the user who set the mailbox up. */
+  ownerName: string | null
+  /** Someone besides the owner sees the mailbox. */
+  shared: boolean
+  enabled: boolean
   lastPollAt: string | null
   lastError: string | null
-  aiEnabled: boolean
-  /** The owner allows admins to export pseudonymized copies of their mails. */
+  /** Only for the user who set the mailbox up. */
+  settings: MailboxSettings | null
+}
+
+export interface MailboxSettings {
+  host: string
+  port: number
+  username: string
+  hasPassword: boolean
+  folders: string[]
+  useTls: boolean
+  cutoffDate: string
+  /** The owner allows admins to export pseudonymized copies of the mails. */
   adminExportAllowed: boolean
   lastExport: { at: string; mailCount: number; adminName: string } | null
+}
+
+export interface Mailboxes {
+  aiEnabled: boolean
+  mailboxes: Mailbox[]
 }
 
 /** A folder of the mail account; `depth` counts the listed folders above it. */
@@ -29,6 +46,7 @@ export interface MailFolder {
 
 /** Progress of the current or last fetch of the mailbox; `total` is null until the folders have been searched. */
 export interface FetchStatus {
+  mailboxId: number
   kind: 'POLL' | 'OLDER'
   from: string
   total: number | null
@@ -43,6 +61,11 @@ export interface FetchStatus {
 /** A fetched mail and what the handling part of Logis reported. */
 export interface InboxItem {
   id: number
+  /** Null once the mailbox was removed. */
+  mailboxId: number | null
+  mailboxName: string | null
+  /** Whether the user may process, ignore and delete the mail. */
+  canEdit: boolean
   receivedAt: string
   sender: string | null
   subject: string | null
@@ -62,6 +85,9 @@ export interface InboxItem {
   needsAttention: boolean
 }
 
+/** Name shown for mails whose mailbox was removed. */
+export const REMOVED_MAILBOX = 'Entferntes Postfach'
+
 /** Results the core itself reports; modules add their own labels. */
 export const coreResultLabel: Record<string, string> = {
   NOT_RECOGNISED: 'Nicht erkannt',
@@ -71,14 +97,14 @@ export const coreResultLabel: Record<string, string> = {
 
 export const mailKeys = {
   all: ['mail'] as const,
-  mailbox: ['mail', 'mailbox'] as const,
+  mailboxes: ['mail', 'mailboxes'] as const,
   inbox: ['mail', 'inbox'] as const,
   fetchStatus: ['mail', 'fetch-status'] as const,
   text: (id: number) => ['mail', 'inbox', id, 'text'] as const,
 }
 
-export function useMailbox() {
-  return useQuery({ queryKey: mailKeys.mailbox, queryFn: () => api<MailboxSettings>('/api/mail/mailbox') })
+export function useMailboxes() {
+  return useQuery({ queryKey: mailKeys.mailboxes, queryFn: () => api<Mailboxes>('/api/mail/mailboxes') })
 }
 
 /** Refreshed every few seconds while a fetch runs, so new mails appear during a long fetch. */
@@ -87,17 +113,21 @@ export function useInbox() {
   return useQuery({
     queryKey: mailKeys.inbox,
     queryFn: () => api<InboxItem[]>('/api/mail/inbox'),
-    refetchInterval: status?.state === 'RUNNING' ? 4000 : false,
+    refetchInterval: status?.some(isRunning) ? 4000 : false,
   })
 }
 
-/** Polled closely while a fetch runs; null if there was none since the backend started. */
+export function isRunning(status: FetchStatus | undefined) {
+  return status?.state === 'RUNNING'
+}
+
+/** The current or last fetch of each mailbox, polled closely while one runs; none for mailboxes not fetched yet. */
 export function useFetchStatus() {
   return useQuery({
     queryKey: mailKeys.fetchStatus,
-    queryFn: async () => (await api<FetchStatus | undefined>('/api/mail/mailbox/fetch-status')) ?? null,
+    queryFn: () => api<FetchStatus[]>('/api/mail/mailboxes/fetch-status'),
     // Slowly while idle, to notice the regular poll starting.
-    refetchInterval: (query) => (query.state.data?.state === 'RUNNING' ? 1500 : 15000),
+    refetchInterval: (query) => (query.state.data?.some(isRunning) ? 1500 : 15000),
   })
 }
 
